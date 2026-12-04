@@ -14,6 +14,8 @@ MVP em **C# / .NET 8** para estimar o consumo mensal por aparelho e comparar o c
 
 ## Limites de entrada
 
+Os campos `tarifaPorKwh` e `aparelhos` são obrigatórios. Cada aparelho precisa de `nome`, `watts`, `horasPorDia` e `dias`. Tarifa gratuita ou aparelho sem uso são representados com zero explícito em `tarifaPorKwh` ou `horasPorDia`; omitir um campo não equivale a zero.
+
 Cada cenário deve ser um arquivo JSON regular com no máximo **1 MB**
 (1.000.000 bytes). O programa verifica o tamanho antes de ler o conteúdo
 e rejeita arquivos maiores. Os documentos devem usar **UTF-8 válido**: bytes
