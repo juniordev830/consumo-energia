@@ -4,8 +4,14 @@ using System.Text.Json.Serialization;
 
 namespace ConsumoEnergia;
 
-public sealed record Aparelho(string Nome, decimal Watts, decimal HorasPorDia, int Dias);
-public sealed record Cenario(decimal TarifaPorKwh, List<Aparelho> Aparelhos);
+public sealed record Aparelho(
+    [property: JsonRequired] string Nome,
+    [property: JsonRequired] decimal Watts,
+    [property: JsonRequired] decimal HorasPorDia,
+    [property: JsonRequired] int Dias);
+public sealed record Cenario(
+    [property: JsonRequired] decimal TarifaPorKwh,
+    [property: JsonRequired] List<Aparelho> Aparelhos);
 public sealed record ConsumoAparelho(string Nome, decimal Kwh, decimal Custo);
 public sealed record Relatorio(decimal TarifaPorKwh, List<ConsumoAparelho> Aparelhos, decimal TotalKwh, decimal CustoTotal);
 
@@ -240,6 +246,8 @@ public static class Program
                 File.Delete(oversizedPath);
         }
 
+        TestRequiredScenarioFields();
+
         // A damaged UTF-8 byte inside an otherwise valid JSON string must be
         // rejected, not silently converted to a replacement character.
         var encodingPath = Path.Combine(Path.GetTempPath(), "energia-utf8-" + Guid.NewGuid() + ".json");
@@ -277,6 +285,43 @@ public static class Program
                 File.Delete(encodingPath);
         }
 
+    }
+
+    private static void TestRequiredScenarioFields()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "energia-campos-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                NumberHandling = JsonNumberHandling.Strict
+            };
+            const string valid = """{"tarifaPorKwh":0,"aparelhos":[{"nome":"Lampada","watts":100,"horasPorDia":0,"dias":1}]}""";
+            File.WriteAllText(path, valid);
+            var scenario = ReadScenario(path, options);
+            Assert(scenario.TarifaPorKwh == 0m && scenario.Aparelhos[0].HorasPorDia == 0m);
+
+            foreach (var field in new[] {
+                "\"tarifaPorKwh\":0,", "\"nome\":\"Lampada\",",
+                "\"watts\":100,", "\"horasPorDia\":0,", ",\"dias\":1"
+            })
+            {
+                File.WriteAllText(path, valid.Replace(field, "", StringComparison.Ordinal));
+                Assert(ThrowsJson(() => ReadScenario(path, options)));
+            }
+            File.WriteAllText(path, """{"tarifaPorKwh":0}""");
+            Assert(ThrowsJson(() => ReadScenario(path, options)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static bool ThrowsJson(Action action)
+    {
+        try { action(); return false; }
+        catch (JsonException) { return true; }
     }
 
     private static bool Throws(Action action)
