@@ -93,6 +93,16 @@ public static class Program
                     AnaliseOrcamento.Analisar(estimate, limit), outputOptions));
                 return 0;
             }
+            if (args.Length == 4 && args[0] == "--budget-usage")
+            {
+                if (!decimal.TryParse(args[3], NumberStyles.AllowDecimalPoint,
+                        CultureInfo.InvariantCulture, out var limit))
+                    throw new ArgumentException("Use um orcamento numerico em reais, com ponto decimal.");
+                var scenario = ReadScenario(args[1], options);
+                Console.WriteLine(JsonSerializer.Serialize(
+                    LimiteUso.Calcular(scenario, args[2], limit), outputOptions));
+                return 0;
+            }
             if (args.Length == 4 && args[0] == "--simulate")
             {
                 if (!decimal.TryParse(args[3], NumberStyles.AllowDecimalPoint,
@@ -104,7 +114,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO NOVAS_HORAS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO NOVAS_HORAS | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {
@@ -186,6 +196,25 @@ public static class Program
         Assert(topCosts.MaioresCustos.Count == 2 &&
             topCosts.MaioresCustos[0].Nome == "A" &&
             topCosts.MaioresCustos[1].Nome == "B");
+        var budgetUsageScenario = new Cenario(1m, [
+            new("A", 1000m, 2m, 30),
+            new("B", 1000m, 1m, 30),
+        ]);
+        var maxUsage = LimiteUso.Calcular(budgetUsageScenario, " a ", 50m);
+        Assert(maxUsage is { Viavel: true, MinutosDiariosMaximos: 40, CustoComAjuste: 50m,
+            CustoSemAparelho: 30m, CustoAtual: 90m, Aparelho: "A" });
+        var impossible = LimiteUso.Calcular(budgetUsageScenario, "A", 29.99m);
+        Assert(impossible is { Viavel: false, MinutosDiariosMaximos: null, CustoComAjuste: null });
+        Assert(LimiteUso.Calcular(budgetUsageScenario, "A", 30m) is
+            { Viavel: true, MinutosDiariosMaximos: 0, CustoComAjuste: 30m });
+        Assert(LimiteUso.Calcular(budgetUsageScenario, "A", 100m).MinutosDiariosMaximos == 120);
+        var centsScenario = new Cenario(1m, [new("A", 100m, 1.01m, 6)]);
+        Assert(LimiteUso.Calcular(centsScenario, "A", .01m) is
+            { Viavel: true, MinutosDiariosMaximos: 1, CustoComAjuste: .01m });
+        Assert(LimiteUso.Calcular(centsScenario, "A", 10m).MinutosDiariosMaximos == 60);
+        Assert(budgetUsageScenario.Aparelhos[0].HorasPorDia == 2m);
+        Assert(Throws(() => LimiteUso.Calcular(budgetUsageScenario, "Inexistente", 50m)));
+        Assert(Throws(() => LimiteUso.Calcular(budgetUsageScenario, "A", 0m)));
         var usageScenario = new Cenario(0.8m, new List<Aparelho> {
             new("Lampada", 100m, 5m, 30),
             new("Ventilador", 200m, 8m, 30)

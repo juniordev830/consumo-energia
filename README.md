@@ -79,3 +79,20 @@ O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas 
 O [guia de validação e evolução](docs/GUIA_DE_VALIDACAO.md) reúne os comandos de verificação e os próximos incrementos. O [guia do código](docs/ENGENHARIA_REVERSA.md) explica os contratos da CLI, os modelos e um roteiro de estudo.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+## Encontrar um limite de uso
+
+`--budget-usage` estima o maior tempo diário, em minutos inteiros, de
+um aparelho sem aumentar suas horas atuais e sem alterar o uso dos outros.
+O resultado usa a tarifa e os custos do próprio cenário.
+
+```bash
+dotnet run --project src/ConsumoEnergia -- --budget-usage examples/cenario.json "Ventilador" 10.00
+```
+
+Substitua o nome e o orçamento pelos seus valores. Se os demais aparelhos
+já ultrapassarem o orçamento, `viavel` será falso e não haverá sugestão em
+minutos. `0` minutos, por outro lado, é uma solução matemática possível.
+Não é uma conta da distribuidora nem instrução para desligar aparelhos.
+Veja a [especificação](docs/specs/001-uso-no-orcamento.md).

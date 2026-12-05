@@ -29,3 +29,16 @@ jobs:
       - run: dotnet run --project src/ConsumoEnergia/ConsumoEnergia.csproj --configuration Release -- examples/cenario.json
       - run: dotnet run --project src/ConsumoEnergia/ConsumoEnergia.csproj --configuration Release -- --compare examples/cenario.json examples/cenario-economico.json
       - run: dotnet run --project src/ConsumoEnergia/ConsumoEnergia.csproj --configuration Release -- --budget examples/cenario.json 100.00
+      - name: Verify real budget-usage command
+        run: |
+          dotnet run --no-build --project src/ConsumoEnergia --configuration Release -- --budget-usage examples/cenario.json Ventilador 10.00 > "$RUNNER_TEMP/limite.json"
+          dotnet run --no-build --project src/ConsumoEnergia --configuration Release -- --budget-usage examples/cenario.json Ventilador 1.00 > "$RUNNER_TEMP/inviavel.json"
+          python - "$RUNNER_TEMP/limite.json" "$RUNNER_TEMP/inviavel.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          fit, no_fit = [json.loads(Path(path).read_text()) for path in sys.argv[1:]]
+          assert fit["viavel"] and fit["minutosDiariosMaximos"] == 220
+          assert fit["custoComAjuste"] == 10 and fit["custoSemAparelho"] == 1.2
+          assert not no_fit["viavel"] and no_fit["minutosDiariosMaximos"] is None
+          PY
