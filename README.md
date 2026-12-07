@@ -91,7 +91,7 @@ O resultado usa a tarifa e os custos do próprio cenário.
 dotnet run --project src/ConsumoEnergia -- --budget-usage examples/cenario.json "Ventilador" 10.00
 ```
 
-Substitua o nome e o orçamento pelos seus valores. Se os demais aparelhos
+Substitua o nome e o orçamento pelos seus valores. Os dois modos de orçamento aceitam reais com ponto decimal e exigem centavos inteiros (por exemplo, `50.00`; `50.001` é inválido). Se os demais aparelhos
 já ultrapassarem o orçamento, `viavel` será falso e não haverá sugestão em
 minutos. `0` minutos, por outro lado, é uma solução matemática possível.
 Não é uma conta da distribuidora nem instrução para desligar aparelhos.
