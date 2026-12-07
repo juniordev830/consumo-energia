@@ -69,10 +69,11 @@ Use ponto para separar os centavos (ex.: `100.00`). O limite deve ficar entre R$
 O modo `--simulate` permite alterar **apenas na simulação** o número de horas diárias de um aparelho do cenário, sem editar o arquivo original. O cálculo reutiliza o estimador e comparador de cenários e apresenta as diferenças em consumo de kWh e reais.
 
 ```bash
-dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json Lampada 2.5
+dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json "Lampada LED" 2.5
+dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json "Lampada LED" 2:30
 ```
 
-O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas horas devem ficar entre **0 e 24**. Uma diferença negativa de custo indica redução estimada, não economia garantida na conta real. Os testes internos abrangem redução, simulação sem alteração, aparelho inexistente e horas inválidas.
+O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas horas devem ficar entre **0 e 24**. Use ponto para horas decimais ou `H:MM` para horas e minutos (`2:30` equivale a `2.5`). Em `H:MM`, use dois dígitos para os minutos; o limite é `24:00`. Uma diferença negativa de custo indica redução estimada, não economia garantida na conta real. Os testes internos abrangem redução, simulação sem alteração, aparelho inexistente e horas inválidas.
 
 ## Documentação de desenvolvimento
 

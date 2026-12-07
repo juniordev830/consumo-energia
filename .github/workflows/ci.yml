@@ -42,3 +42,13 @@ jobs:
           assert fit["custoComAjuste"] == 10 and fit["custoSemAparelho"] == 1.2
           assert not no_fit["viavel"] and no_fit["minutosDiariosMaximos"] is None
           PY
+      - name: Verify real simulation with hours and minutes
+        run: |
+          cli=(dotnet run --no-build --project src/ConsumoEnergia --configuration Release --)
+          "${cli[@]}" --simulate examples/cenario.json "Lampada LED" 2.5 > "$RUNNER_TEMP/simulacao-decimal.json"
+          "${cli[@]}" --simulate examples/cenario.json "Lampada LED" 2:30 > "$RUNNER_TEMP/simulacao-horas.json"
+          cmp "$RUNNER_TEMP/simulacao-decimal.json" "$RUNNER_TEMP/simulacao-horas.json"
+          code=0
+          "${cli[@]}" --simulate examples/cenario.json "Lampada LED" 24:01 > "$RUNNER_TEMP/simulacao-invalida.json" || code=$?
+          test "$code" = 2
+          test ! -s "$RUNNER_TEMP/simulacao-invalida.json"
