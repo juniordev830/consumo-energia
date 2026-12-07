@@ -83,9 +83,7 @@ public static class Program
             }
             if (args.Length == 3 && args[0] == "--budget")
             {
-                if (!decimal.TryParse(args[2], NumberStyles.AllowDecimalPoint,
-                        CultureInfo.InvariantCulture, out var limit))
-                    throw new ArgumentException("Use um orcamento numerico em reais, com ponto decimal.");
+                var limit = ReadBudget(args[2]);
 
                 var scenario = ReadScenario(args[1], options);
                 var estimate = Estimador.Calcular(scenario);
@@ -95,9 +93,7 @@ public static class Program
             }
             if (args.Length == 4 && args[0] == "--budget-usage")
             {
-                if (!decimal.TryParse(args[3], NumberStyles.AllowDecimalPoint,
-                        CultureInfo.InvariantCulture, out var limit))
-                    throw new ArgumentException("Use um orcamento numerico em reais, com ponto decimal.");
+                var limit = ReadBudget(args[3]);
                 var scenario = ReadScenario(args[1], options);
                 Console.WriteLine(JsonSerializer.Serialize(
                     LimiteUso.Calcular(scenario, args[2], limit), outputOptions));
@@ -174,6 +170,19 @@ public static class Program
         if (!condition) throw new InvalidOperationException("Falha em teste interno.");
     }
 
+    private static decimal ReadBudget(string input)
+    {
+        if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var value))
+            throw new ArgumentException("Use um orcamento numerico em reais, com ponto decimal.");
+        // TryParse can round a long fractional tail before domain validation.
+        var point = input.IndexOf('.');
+        if (point >= 0 && input.Length - point > 3 &&
+            input.AsSpan(point + 3).IndexOfAnyExcept('0') >= 0)
+            throw new ArgumentException("Orçamento deve ser informado em centavos inteiros.");
+        return value;
+    }
+
     private static void SelfTest()
     {
         var report = Estimador.Calcular(new Cenario(0.80m, new List<Aparelho> {
@@ -236,6 +245,12 @@ public static class Program
         Assert(Throws(() => AnaliseOrcamento.Analisar(report, 0m)));
         Assert(Throws(() => AnaliseOrcamento.Analisar(report, -1m)));
         Assert(Throws(() => AnaliseOrcamento.Analisar(report, 0.001m)));
+        Assert(Throws(() => AnaliseOrcamento.Analisar(report, 50.001m)));
+        Assert(Throws(() => LimiteUso.Calcular(budgetUsageScenario, "A", 50.001m)));
+        Assert(AnaliseOrcamento.Analisar(report, 50.000m).SaldoPrevisto == 38m);
+        Assert(ReadBudget("50.000") == 50m);
+        Assert(Throws(() => ReadBudget("50.000000000000000000000000000001")));
+        Assert(Throws(() => ReadBudget("50.001")));
         Assert(Throws(() => AnaliseOrcamento.Analisar(report, 1_000_001m)));
         Assert(Throws(() => Estimador.Calcular(new Cenario(1m, new List<Aparelho> {
             new("A", 100m, 25m, 30)
