@@ -101,16 +101,14 @@ public static class Program
             }
             if (args.Length == 4 && args[0] == "--simulate")
             {
-                if (!decimal.TryParse(args[3], NumberStyles.AllowDecimalPoint,
-                        CultureInfo.InvariantCulture, out var hours))
-                    throw new ArgumentException("Horas devem ser numero entre 0 e 24, com ponto decimal.");
+                var hours = ReadSimulationHours(args[3]);
                 var scenario = ReadScenario(args[1], options);
                 Console.WriteLine(JsonSerializer.Serialize(
                     SimuladorHoras.Simular(scenario, args[2], hours), outputOptions));
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO NOVAS_HORAS | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {
@@ -168,6 +166,27 @@ public static class Program
     private static void Assert(bool condition)
     {
         if (!condition) throw new InvalidOperationException("Falha em teste interno.");
+    }
+
+    private static decimal ReadSimulationHours(string input)
+    {
+        var separator = input.IndexOf(':');
+        if (separator >= 0)
+        {
+            if (separator is < 1 or > 2 || input.Length - separator != 3 ||
+                !int.TryParse(input.AsSpan(0, separator), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var wholeHours) ||
+                !int.TryParse(input.AsSpan(separator + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var minutes) ||
+                minutes >= 60 || wholeHours > 24 || (wholeHours == 24 && minutes != 0))
+                throw new ArgumentException("Use H:MM entre 0:00 e 24:00, com minutos de 00 a 59.");
+            return wholeHours + minutes / 60m;
+        }
+
+        if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var hours))
+            throw new ArgumentException("Use horas com ponto decimal ou H:MM entre 0:00 e 24:00.");
+        return hours;
     }
 
     private static decimal ReadBudget(string input)
@@ -228,6 +247,11 @@ public static class Program
             new("Lampada", 100m, 5m, 30),
             new("Ventilador", 200m, 8m, 30)
         });
+        Assert(ReadSimulationHours("2:30") == ReadSimulationHours("2.5"));
+        Assert(ReadSimulationHours("00:00") == 0m && ReadSimulationHours("24:00") == 24m);
+        Assert(ReadSimulationHours("01:15") == 1.25m);
+        foreach (var invalid in new[] { "2:5", "2:60", "24:01", "-1:30", "2:30:00", "2:3a" })
+            Assert(Throws(() => ReadSimulationHours(invalid)));
         var usageSimulation = SimuladorHoras.Simular(usageScenario, " lampada ", 2m);
         Assert(usageSimulation.Aparelho == "Lampada" &&
             usageSimulation.HorasOriginais == 5m &&
