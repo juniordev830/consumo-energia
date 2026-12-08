@@ -52,3 +52,5 @@ jobs:
           "${cli[@]}" --simulate examples/cenario.json "Lampada LED" 24:01 > "$RUNNER_TEMP/simulacao-invalida.json" || code=$?
           test "$code" = 2
           test ! -s "$RUNNER_TEMP/simulacao-invalida.json"
+      - name: Verify tariff simulation with a synthetic scenario
+        run: python tests/test_simulacao_de_tarifa.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
