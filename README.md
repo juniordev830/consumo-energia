@@ -97,3 +97,17 @@ já ultrapassarem o orçamento, `viavel` será falso e não haverá sugestão em
 minutos. `0` minutos, por outro lado, é uma solução matemática possível.
 Não é uma conta da distribuidora nem instrução para desligar aparelhos.
 Veja a [especificação](docs/specs/001-uso-no-orcamento.md).
+
+## Simular uma mudança de tarifa
+
+Use `--simulate-tariff` para testar uma tarifa hipotética sem copiar ou
+editar o cenário. A saída segue o formato de `--compare`. Consumo, aparelhos
+e tempo de uso não mudam; a comparação mostra apenas a diferença estimada
+nos custos.
+
+```bash
+dotnet run --project src/ConsumoEnergia -- --simulate-tariff examples/cenario.json 0.95
+```
+
+Informe de 0 a 1000 R$/kWh, com ponto decimal. O programa não busca tarifas
+nem calcula o valor real de uma conta de energia.

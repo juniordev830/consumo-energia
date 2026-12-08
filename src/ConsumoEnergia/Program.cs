@@ -81,6 +81,14 @@ public static class Program
                 Console.WriteLine(JsonSerializer.Serialize(ComparadorCenarios.Comparar(before, after), outputOptions));
                 return 0;
             }
+            if (args.Length == 3 && args[0] == "--simulate-tariff")
+            {
+                var tariff = ReadSimulationTariff(args[2]);
+                var scenario = ReadScenario(args[1], options);
+                var comparison = ComparadorCenarios.Comparar(scenario, scenario with { TarifaPorKwh = tariff });
+                Console.WriteLine(JsonSerializer.Serialize(comparison, outputOptions));
+                return 0;
+            }
             if (args.Length == 3 && args[0] == "--budget")
             {
                 var limit = ReadBudget(args[2]);
@@ -108,7 +116,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --simulate-tariff CENARIO.json TARIFA_POR_KWH | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {
@@ -166,6 +174,21 @@ public static class Program
     private static void Assert(bool condition)
     {
         if (!condition) throw new InvalidOperationException("Falha em teste interno.");
+    }
+
+    private static decimal ReadSimulationTariff(string input)
+    {
+        if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var tariff))
+            throw new ArgumentException("Use uma tarifa numerica em R$/kWh, com ponto decimal.");
+
+        // An input above 1000 can round to 1000 when parsed as decimal.
+        var point = input.IndexOf('.');
+        if (tariff > 1000m || (tariff == 1000m && point >= 0 &&
+            input.AsSpan(0, point).TrimStart('0').SequenceEqual("1000") &&
+            input.AsSpan(point + 1).IndexOfAnyExcept('0') >= 0))
+            throw new ArgumentException("Tarifa fora do intervalo de 0 a 1000 R$/kWh.");
+        return tariff;
     }
 
     private static decimal ReadSimulationHours(string input)
