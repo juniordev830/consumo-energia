@@ -54,3 +54,5 @@ jobs:
           test ! -s "$RUNNER_TEMP/simulacao-invalida.json"
       - name: Verify tariff simulation with a synthetic scenario
         run: python tests/test_simulacao_de_tarifa.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
+      - name: Verify comparison recovery with synthetic scenarios
+        run: python tests/test_comparacao_entrada.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll

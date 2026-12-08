@@ -76,9 +76,10 @@ public static class Program
             }
             if (args.Length == 3 && args[0] == "--compare")
             {
-                var before = ReadScenario(args[1], options);
-                var after = ReadScenario(args[2], options);
-                Console.WriteLine(JsonSerializer.Serialize(ComparadorCenarios.Comparar(before, after), outputOptions));
+                var before = ReadComparisonReport(args[1], options, "Cenario anterior");
+                var after = ReadComparisonReport(args[2], options, "Cenario novo");
+                var comparison = ComparadorCenarios.CompararRelatorios(before, after);
+                Console.WriteLine(JsonSerializer.Serialize(comparison, outputOptions));
                 return 0;
             }
             if (args.Length == 3 && args[0] == "--simulate-tariff")
@@ -122,6 +123,18 @@ public static class Program
         {
             Console.Error.WriteLine("Erro: " + error.Message);
             return 2;
+        }
+    }
+
+    private static Relatorio ReadComparisonReport(string path, JsonSerializerOptions options, string label)
+    {
+        try
+        {
+            return Estimador.Calcular(ReadScenario(path, options));
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
+        {
+            throw new ArgumentException(label + ": " + error.Message, error);
         }
     }
 

@@ -23,9 +23,10 @@ public static class ComparadorCenarios
     /// Appliances present in only one scenario have a zero on the other side.
     /// </summary>
     public static ComparacaoCenarios Comparar(Cenario anterior, Cenario novo)
+        => CompararRelatorios(Estimador.Calcular(anterior), Estimador.Calcular(novo));
+
+    internal static ComparacaoCenarios CompararRelatorios(Relatorio antes, Relatorio depois)
     {
-        var antes = Estimador.Calcular(anterior);
-        var depois = Estimador.Calcular(novo);
         var anteriores = antes.Aparelhos.ToDictionary(
             item => item.Nome, StringComparer.OrdinalIgnoreCase);
         var novos = depois.Aparelhos.ToDictionary(
