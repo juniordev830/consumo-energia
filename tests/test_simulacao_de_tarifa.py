@@ -49,6 +49,43 @@ def main(cli):
 
         assert scenario.read_bytes() == original
 
+        mixed = Path(directory, "misto.json")
+        mixed.write_text(json.dumps({
+            **initial,
+            "aparelhos": [
+                initial["aparelhos"][0],
+                {"nome": "Desligado", "watts": 50, "horasPorDia": 0, "dias": 1},
+                {"nome": "Mesmo centavo", "watts": 1, "horasPorDia": 1, "dias": 1},
+            ],
+        }), encoding="utf-8")
+        full = run("--simulate-tariff", mixed, "0.3")
+        assert full.returncode == 0, full.stderr
+        expected = json.loads(full.stdout)
+        assert len(expected["porAparelho"]) == 3
+        filtered = run("--simulate-tariff", mixed, "0.3", "--somente-alterados")
+        assert filtered.returncode == 0, filtered.stderr
+        filtered_report = json.loads(filtered.stdout)
+        assert [row["nome"] for row in filtered_report["porAparelho"]] == ["Carga A"]
+        assert filtered_report["porAparelho"][0]["diferencaCusto"] == 0.01
+        assert filtered_report == {
+            **expected,
+            "porAparelho": [row for row in expected["porAparelho"] if row["nome"] == "Carga A"],
+        }
+        assert filtered_report["anterior"]["custoTotal"] == 0.01
+        assert filtered_report["novo"]["custoTotal"] == 0.02
+
+        same_tariff = run("--simulate-tariff", mixed, "0.1", "--somente-alterados")
+        assert same_tariff.returncode == 0, same_tariff.stderr
+        unchanged = json.loads(same_tariff.stdout)
+        assert unchanged["porAparelho"] == [] and unchanged["diferencaTotalCusto"] == 0
+        assert unchanged["anterior"] == unchanged["novo"]
+
+        invalid = run("--simulate-tariff", mixed, "-1", "--somente-alterados")
+        assert invalid.returncode == 2 and not invalid.stdout
+        assert "tarifa" in invalid.stderr.lower(), invalid.stderr
+        unknown_flag = run("--simulate-tariff", mixed, "0.3", "--outra-opcao")
+        assert unknown_flag.returncode == 2 and not unknown_flag.stdout
+
 
 if __name__ == "__main__":
     main(sys.argv[1:])

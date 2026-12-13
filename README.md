@@ -117,7 +117,13 @@ nos custos.
 
 ```bash
 dotnet run --project src/ConsumoEnergia -- --simulate-tariff examples/cenario.json 0.95
+dotnet run --project src/ConsumoEnergia -- --simulate-tariff examples/cenario.json 0.95 --somente-alterados
 ```
+
+O filtro opcional mantém em `porAparelho` só os aparelhos cujo custo
+estimado mudou em centavos. Se nenhum mudar, a lista fica vazia. Os totais
+e os relatórios completos `anterior` e `novo` continuam iguais aos da
+simulação sem filtro.
 
 Informe de 0 a 1000 R$/kWh, com ponto decimal. O programa não busca tarifas
 nem calcula o valor real de uma conta de energia.
