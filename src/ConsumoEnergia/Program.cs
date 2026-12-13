@@ -230,6 +230,13 @@ public static class Program
         if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture, out var hours))
             throw new ArgumentException("Use horas com ponto decimal ou H:MM entre 0:00 e 24:00.");
+
+        // A fractional tail beyond decimal's precision can round 24-plus down to 24.
+        var point = input.IndexOf('.');
+        if (hours > 24m || (hours == 24m && point >= 0 &&
+            input.AsSpan(0, point).TrimStart('0').SequenceEqual("24") &&
+            input.AsSpan(point + 1).IndexOfAnyExcept('0') >= 0))
+            throw new ArgumentException("Horas diarias devem estar entre zero e 24.");
         return hours;
     }
 
@@ -294,6 +301,11 @@ public static class Program
         Assert(ReadSimulationHours("2:30") == ReadSimulationHours("2.5"));
         Assert(ReadSimulationHours("00:00") == 0m && ReadSimulationHours("24:00") == 24m);
         Assert(ReadSimulationHours("01:15") == 1.25m);
+        Assert(ReadSimulationHours("24.000000000000000000000000000000") == 24m);
+        Assert(ReadSimulationHours("23.999999999999999999999999999999") == 24m);
+        Assert(Throws(() => ReadSimulationHours("00024.000000000000000000000000000001")));
+        Assert(Throws(() => ReadSimulationHours("24.000000000000000000000000000001")));
+        Assert(Throws(() => ReadSimulationHours("24.1")));
         foreach (var invalid in new[] { "2:5", "2:60", "24:01", "-1:30", "2:30:00", "2:3a" })
             Assert(Throws(() => ReadSimulationHours(invalid)));
         var usageSimulation = SimuladorHoras.Simular(usageScenario, " lampada ", 2m);
