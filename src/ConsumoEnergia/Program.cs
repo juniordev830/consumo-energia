@@ -74,11 +74,19 @@ public static class Program
                 Console.WriteLine(JsonSerializer.Serialize(Estimador.Calcular(scenario), outputOptions));
                 return 0;
             }
-            if (args.Length == 3 && args[0] == "--compare")
+            if ((args.Length == 3 || (args.Length == 4 && args[3] == "--somente-alterados")) &&
+                args[0] == "--compare")
             {
                 var before = ReadComparisonReport(args[1], options, "Cenario anterior");
                 var after = ReadComparisonReport(args[2], options, "Cenario novo");
                 var comparison = ComparadorCenarios.CompararRelatorios(before, after);
+                if (args.Length == 4)
+                    comparison = comparison with
+                    {
+                        PorAparelho = comparison.PorAparelho
+                            .Where(row => row.DiferencaKwh != 0m || row.DiferencaCusto != 0m)
+                            .ToArray()
+                    };
                 Console.WriteLine(JsonSerializer.Serialize(comparison, outputOptions));
                 return 0;
             }
@@ -117,7 +125,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json | --simulate-tariff CENARIO.json TARIFA_POR_KWH | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {

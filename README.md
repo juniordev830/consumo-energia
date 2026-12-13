@@ -54,6 +54,16 @@ dotnet run --project src/ConsumoEnergia -- --compare examples/cenario.json examp
 
 **Diferença = novo − anterior**. Portanto, valores negativos representam redução de consumo ou despesa. O custo depende da tarifa informada em cada cenário; é possível testar a troca de tarifa e o tempo de utilização sem alterar dados anteriores. Resultados são estimativas, não uma promessa de economia na conta real.
 
+Em comparações longas, use `--somente-alterados` no fim do comando
+para manter em `porAparelho` apenas linhas com diferença de kWh ou de
+custo em reais. Os dois relatórios completos e os totais continuam na saída.
+Um aparelho sem consumo nem custo não aparece nessa lista só por ter sido
+incluído ou removido.
+
+```bash
+dotnet run --project src/ConsumoEnergia -- --compare examples/cenario.json examples/cenario-economico.json --somente-alterados
+```
+
 ## Planejar um limite de gastos mensais
 
 Uma análise opcional compara a estimativa de consumo com um **orçamento mensal em reais** fornecido por você e mostra saldo previsto, percentual utilizado e os três aparelhos com maior custo estimado.
