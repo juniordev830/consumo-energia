@@ -49,6 +49,47 @@ class ComparacaoEntradaTest(unittest.TestCase):
                     self.assertEqual(before.read_text(), valid)
                     self.assertEqual(after.read_text(), improved)
 
+    def test_somente_alterados_preserva_totais_e_remove_linhas_sem_variacao(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory, name) for name in ("antes.json", "depois.json"))
+
+            def write(path, tariff, loads):
+                path.write_text(json.dumps({
+                    "tarifaPorKwh": tariff,
+                    "aparelhos": [{"nome": name, "watts": watts, "horasPorDia": hours, "dias": 1}
+                                 for name, watts, hours in loads],
+                }))
+
+            write(before, 0, [("A sem mudança", 100, 1), ("B mudou kWh", 100, 1),
+                              ("C removido", 100, 1), ("D parado", 100, 0)])
+            write(after, 0, [("A sem mudança", 100, 1), ("B mudou kWh", 200, 1),
+                             ("E adicionado", 50, 1), ("F parado", 100, 0)])
+
+            def compare(*args):
+                result = subprocess.run([*CLI, "--compare", before, after, *args],
+                                        capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return json.loads(result.stdout)
+
+            full = compare()
+            filtered = compare("--somente-alterados")
+            full_rows = full.pop("porAparelho")
+            filtered_rows = filtered.pop("porAparelho")
+            self.assertEqual(filtered, full)
+            self.assertEqual(len(full_rows), 6)
+            self.assertEqual([row["nome"] for row in filtered_rows],
+                             ["B mudou kWh", "C removido", "E adicionado"])
+            self.assertTrue(all(row["diferencaCusto"] == 0 for row in filtered_rows))
+
+            after.write_bytes(before.read_bytes())
+            self.assertEqual(compare("--somente-alterados")["porAparelho"], [])
+
+            write(before, 1, [("Só muda custo", 100, 1)])
+            write(after, 2, [("Só muda custo", 100, 1)])
+            row, = compare("--somente-alterados")["porAparelho"]
+            self.assertEqual(row["diferencaKwh"], 0)
+            self.assertEqual(row["diferencaCusto"], 0.1)
+
 
 if __name__ == "__main__":
     unittest.main()
