@@ -182,8 +182,18 @@ public static class Program
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var property in value.EnumerateObject())
             {
-                if (!names.Add(property.Name))
-                    throw new ArgumentException("Campo JSON repetido: " + property.Name);
+                string name;
+                try
+                {
+                    name = property.Name;
+                }
+                catch (InvalidOperationException error)
+                {
+                    // JsonDocument defers decoding escaped property names until accessed.
+                    throw new JsonException("Nome de campo JSON com Unicode incompleto.", error);
+                }
+                if (!names.Add(name))
+                    throw new ArgumentException("Campo JSON repetido: " + name);
                 ValidateFields(property.Value);
             }
         }

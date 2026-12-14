@@ -24,7 +24,10 @@ class ComparacaoEntradaTest(unittest.TestCase):
 
             missing = '{"tarifaPorKwh":1}'
             invalid = valid.replace('"dias":1', '"dias":32')
+            invalid_key = valid.replace('"dias":1', r'"dias\ud800":1')
             for left, right, expected, reason in [
+                (invalid_key, improved, "Cenario anterior:", "Unicode"),
+                (valid, invalid_key, "Cenario novo:", "Unicode"),
                 (missing, improved, "Cenario anterior:", "aparelhos"),
                 (valid, missing, "Cenario novo:", "aparelhos"),
                 (invalid, improved, "Cenario anterior:", "dias invalidos"),
@@ -38,6 +41,7 @@ class ComparacaoEntradaTest(unittest.TestCase):
                     self.assertEqual(result.stdout, "")
                     self.assertIn(expected, result.stderr)
                     self.assertIn(reason, result.stderr)
+                    self.assertNotIn("Unhandled exception", result.stderr)
                     self.assertEqual(before.read_text(), left)
                     self.assertEqual(after.read_text(), right)
 
