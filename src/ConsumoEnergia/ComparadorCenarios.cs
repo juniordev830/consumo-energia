@@ -28,13 +28,13 @@ public static class ComparadorCenarios
     internal static ComparacaoCenarios CompararRelatorios(Relatorio antes, Relatorio depois)
     {
         var anteriores = antes.Aparelhos.ToDictionary(
-            item => item.Nome, StringComparer.OrdinalIgnoreCase);
+            item => IdentidadeAparelho.Chave(item.Nome), IdentidadeAparelho.Comparador);
         var novos = depois.Aparelhos.ToDictionary(
-            item => item.Nome, StringComparer.OrdinalIgnoreCase);
+            item => IdentidadeAparelho.Chave(item.Nome), IdentidadeAparelho.Comparador);
 
         var nomes = anteriores.Keys
-            .Union(novos.Keys, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(nome => nome, StringComparer.OrdinalIgnoreCase);
+            .Union(novos.Keys, IdentidadeAparelho.Comparador)
+            .OrderBy(nome => nome, IdentidadeAparelho.Comparador);
         var diferencas = new List<DiferencaAparelho>();
 
         foreach (var nome in nomes)

@@ -14,13 +14,14 @@ public static class LimiteUso
         AnaliseOrcamento.Analisar(atual, limiteMensal);
         if (string.IsNullOrWhiteSpace(nome) || nome.Length > 100)
             throw new ArgumentException("Nome do aparelho invalido.");
+        var chave = IdentidadeAparelho.Chave(nome);
         var entrada = cenario.Aparelhos.SingleOrDefault(a =>
-            string.Equals(a.Nome.Trim(), nome.Trim(), StringComparison.OrdinalIgnoreCase));
+            IdentidadeAparelho.Comparador.Equals(IdentidadeAparelho.Chave(a.Nome), chave));
         if (entrada is null)
             throw new ArgumentException("Aparelho nao encontrado no cenario.");
 
-        var item = atual.Aparelhos.Single(a => string.Equals(
-            a.Nome, entrada.Nome.Trim(), StringComparison.OrdinalIgnoreCase));
+        var item = atual.Aparelhos.Single(a =>
+            IdentidadeAparelho.Comparador.Equals(IdentidadeAparelho.Chave(a.Nome), chave));
         var outros = atual.CustoTotal - item.Custo;
         if (outros > limiteMensal)
             return new(item.Nome, limiteMensal, atual.CustoTotal, outros, false, null, null);

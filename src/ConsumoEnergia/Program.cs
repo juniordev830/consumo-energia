@@ -15,6 +15,13 @@ public sealed record Cenario(
 public sealed record ConsumoAparelho(string Nome, decimal Kwh, decimal Custo);
 public sealed record Relatorio(decimal TarifaPorKwh, List<ConsumoAparelho> Aparelhos, decimal TotalKwh, decimal CustoTotal);
 
+internal static class IdentidadeAparelho
+{
+    internal static StringComparer Comparador { get; } = StringComparer.OrdinalIgnoreCase;
+
+    internal static string Chave(string nome) => nome.Trim().Normalize();
+}
+
 public static class Estimador
 {
     public static Relatorio Calcular(Cenario cenario)
@@ -25,7 +32,7 @@ public static class Estimador
         if (cenario.Aparelhos is null || cenario.Aparelhos.Count is < 1 or > 500)
             throw new ArgumentException("Informe entre 1 e 500 aparelhos.");
 
-        var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nomes = new HashSet<string>(IdentidadeAparelho.Comparador);
         var linhas = new List<ConsumoAparelho>();
         decimal totalKwh = 0;
         decimal custoTotal = 0;
@@ -37,7 +44,7 @@ public static class Estimador
                 aparelho.Dias < 1 || aparelho.Dias > 31)
                 throw new ArgumentException("Aparelho com nome, potencia, horas ou dias invalidos.");
             var nome = aparelho.Nome.Trim();
-            if (!nomes.Add(nome))
+            if (!nomes.Add(IdentidadeAparelho.Chave(nome)))
                 throw new ArgumentException("Nome de aparelho repetido: " + nome);
 
             var kwh = aparelho.Watts / 1000m * aparelho.HorasPorDia * aparelho.Dias;
@@ -351,6 +358,18 @@ public static class Program
             new("A", 100m, 1m, 30),
             new("a", 100m, 1m, 30)
         }))));
+        var nomeComposto = new Cenario(1m, [new("Lâmpada", 100m, 2m, 30)]);
+        var nomeDecomposto = new Cenario(1m, [new("La\u0302mpada", 100m, 1m, 30)]);
+        var mesmaLampada = ComparadorCenarios.Comparar(nomeComposto, nomeDecomposto);
+        Assert(mesmaLampada.PorAparelho.Count == 1 &&
+            mesmaLampada.PorAparelho[0] is { Nome: "La\u0302mpada", DiferencaKwh: -3m });
+        Assert(Throws(() => Estimador.Calcular(new Cenario(1m,
+            [nomeComposto.Aparelhos[0], nomeDecomposto.Aparelhos[0]]))));
+        Assert(Estimador.Calcular(new Cenario(1m,
+            [nomeComposto.Aparelhos[0], new("Lampada", 100m, 1m, 30)])).Aparelhos.Count == 2);
+        Assert(SimuladorHoras.Simular(nomeComposto, " LA\u0302MPADA ", 1m).Aparelho == "Lâmpada");
+        Assert(LimiteUso.Calcular(nomeComposto, "La\u0302mpada", 3m).MinutosDiariosMaximos == 60);
+
         var before = new Cenario(1m, new List<Aparelho> {
             new("A", 1000m, 1m, 30)
         });
