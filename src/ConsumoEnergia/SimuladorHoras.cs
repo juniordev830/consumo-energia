@@ -23,14 +23,14 @@ public static class SimuladorHoras
             throw new ArgumentOutOfRangeException(nameof(horasPorDia),
                 "Horas diarias devem estar entre zero e 24.");
 
-        var nome = nomeAparelho.Trim();
+        var nome = IdentidadeAparelho.Chave(nomeAparelho);
         var appliance = cenario.Aparelhos.SingleOrDefault(a =>
-            string.Equals(a.Nome.Trim(), nome, StringComparison.OrdinalIgnoreCase));
+            IdentidadeAparelho.Comparador.Equals(IdentidadeAparelho.Chave(a.Nome), nome));
         if (appliance is null)
             throw new ArgumentException("Aparelho nao encontrado no cenario.", nameof(nomeAparelho));
 
         var updated = new Cenario(cenario.TarifaPorKwh, cenario.Aparelhos.Select(a =>
-            string.Equals(a.Nome.Trim(), nome, StringComparison.OrdinalIgnoreCase)
+            IdentidadeAparelho.Comparador.Equals(IdentidadeAparelho.Chave(a.Nome), nome)
                 ? a with { HorasPorDia = horasPorDia }
                 : a).ToList());
         return new SimulacaoHoras(

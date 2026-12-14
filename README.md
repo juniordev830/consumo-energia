@@ -24,6 +24,11 @@ nomes dos aparelhos. O BOM UTF-8 é aceito, mas arquivos UTF-16/UTF-32 não são
 interpretados como JSON UTF-8. Nomes de campos com escapes Unicode incompletos são rejeitados com diagnóstico. Esse limite também se aplica aos dois cenários
 passados no modo de comparação.
 
+Nomes com o mesmo acento escrito em formas Unicode equivalentes identificam
+o mesmo aparelho na validação, na comparação e na simulação. Acentos não
+são removidos: `Lâmpada` e `Lampada` continuam distintos. O relatório
+preserva a grafia informada.
+
 ## Executar
 
 Instale o SDK .NET 8 e execute na raiz:
