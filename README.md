@@ -38,11 +38,24 @@ dotnet run --project src/ConsumoEnergia -- examples/cenario.json
 dotnet run --project src/ConsumoEnergia -- --self-test
 ```
 
-Os exemplos sao ficticios e podem ser alterados. Em um aparelho de **100 W** usado **5 h/dia** durante **30 dias**, o resultado e **15 kWh**. Com tarifa de R$ 0,80 por kWh, custo estimado de **R$ 12,00**.
+O primeiro comando imprime um relatório JSON com `totalKwh` de **25,50 kWh**
+e `custoTotal` de **R$ 20,40**, usando a tarifa fictícia de R$ 0,80/kWh.
+A lâmpada representa 1,50 kWh (R$ 1,20) e o ventilador, 24 kWh (R$ 19,20).
+No JSON, os decimais usam ponto. O segundo comando deve imprimir
+`Testes internos OK`. Nenhum dos comandos altera o cenário.
 
 ## CI e limites
 
-O [workflow de CI](.github/workflows/ci.yml) compila em Release, executa `--self-test` e roda exemplos de relatório, comparação e orçamento.
+O [workflow de CI](.github/workflows/ci.yml) compila em Release, executa
+`--self-test` e roda exemplos de relatório, comparação e orçamento.
+Para repetir as verificações da CLI de comparação e de tarifa, use
+Python 3 e execute na raiz do clone:
+
+```bash
+dotnet build src/ConsumoEnergia --configuration Release
+python3 tests/test_comparacao_entrada.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
+python3 tests/test_simulacao_de_tarifa.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
+```
 
 Estimativas nao consideram impostos, bandeiras tarifarias, potencia variavel ou tarifas escalonadas. Valores sao aproximados e dependem dos dados informados.
 
@@ -56,6 +69,10 @@ O comparador recebe **dois arquivos JSON** e mostra o consumo e custo anterior, 
 ```bash
 dotnet run --project src/ConsumoEnergia -- --compare examples/cenario.json examples/cenario-economico.json
 ```
+
+Nos arquivos de exemplo, o consumo cai de 25,50 para 18,30 kWh e o custo
+de R$ 20,40 para R$ 14,64. Os campos `diferencaTotalKwh` e
+`diferencaTotalCusto` mostram `-7.20` e `-5.76`, respectivamente.
 
 **Diferença = novo − anterior**. Portanto, valores negativos representam redução de consumo ou despesa. O custo depende da tarifa informada em cada cenário; é possível testar a troca de tarifa e o tempo de utilização sem alterar dados anteriores. Resultados são estimativas, não uma promessa de economia na conta real.
 
