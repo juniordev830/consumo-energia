@@ -75,6 +75,11 @@ public static class Program
                 NumberHandling = JsonNumberHandling.Strict
             };
             var outputOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
+            if (args.Length == 2 && args[0] == "--validate")
+            {
+                _ = Estimador.Calcular(ReadScenario(args[1], options));
+                return 0;
+            }
             if (args.Length == 1)
             {
                 var scenario = ReadScenario(args[0], options);
@@ -133,7 +138,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {

@@ -1,4 +1,4 @@
-"""Testa a correção do arquivo certo usando a CLI real."""
+"""Verifica validação, orçamento e comparação na CLI real."""
 import json
 from pathlib import Path
 import subprocess
@@ -11,6 +11,26 @@ sys.argv[1:] = []
 
 
 class ComparacaoEntradaTest(unittest.TestCase):
+    def test_validar_nao_emite_relatorio_nem_altera_cenario(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            valid = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"Ficticio","watts":100,"horasPorDia":1,"dias":1}]}'
+            for source, expected, reason in [
+                (valid, 0, ""),
+                (valid.replace('"dias":1', '"dias":32'), 2, "dias invalidos"),
+                (valid.replace('"watts":100', '"watts":100,"WATTS":50'), 2, "Campo JSON repetido"),
+            ]:
+                with self.subTest(expected=expected, reason=reason):
+                    scenario.write_text(source)
+                    result = subprocess.run([*CLI, "--validate", scenario],
+                                            capture_output=True, text=True, timeout=20)
+                    self.assertEqual((result.returncode, result.stdout), (expected, ""))
+                    if reason:
+                        self.assertIn(reason, result.stderr)
+                    else:
+                        self.assertEqual(result.stderr, "")
+                    self.assertEqual(scenario.read_text(), source)
+
     def test_orcamento_somente_totais_omite_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")
