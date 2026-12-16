@@ -11,6 +11,28 @@ sys.argv[1:] = []
 
 
 class ComparacaoEntradaTest(unittest.TestCase):
+    def test_orcamento_somente_totais_omite_ranking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            source = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"Carga ficticia","watts":100,"horasPorDia":1,"dias":1}]}'
+            scenario.write_text(source)
+
+            def budget(*args):
+                return subprocess.run([*CLI, "--budget", scenario, "1.00", *args],
+                                      capture_output=True, text=True, timeout=20)
+
+            complete = budget()
+            totals = budget("--somente-totais")
+            self.assertEqual(complete.returncode, 0, complete.stderr)
+            self.assertEqual(totals.returncode, 0, totals.stderr)
+            expected = json.loads(complete.stdout)
+            self.assertEqual(expected.pop("maioresCustos")[0]["nome"], "Carga ficticia")
+            self.assertEqual(json.loads(totals.stdout), expected)
+            self.assertNotIn("Carga ficticia", totals.stdout)
+            invalid = budget("--somente-totais", "--somente-totais")
+            self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertEqual(scenario.read_text(), source)
+
     def test_recupera_comparacao_apos_corrigir_o_arquivo_indicado(self):
         with tempfile.TemporaryDirectory() as directory:
             before = Path(directory, "antes.json")
