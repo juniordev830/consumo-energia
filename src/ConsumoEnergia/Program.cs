@@ -100,14 +100,20 @@ public static class Program
                     onlyChanged ? OnlyChanged(comparison) : comparison, outputOptions));
                 return 0;
             }
-            if (args.Length == 3 && args[0] == "--budget")
+            var budgetTotalsOnly = args.Length == 4 && args[3] == "--somente-totais";
+            if ((args.Length == 3 || budgetTotalsOnly) && args[0] == "--budget")
             {
                 var limit = ReadBudget(args[2]);
 
                 var scenario = ReadScenario(args[1], options);
                 var estimate = Estimador.Calcular(scenario);
-                Console.WriteLine(JsonSerializer.Serialize(
-                    AnaliseOrcamento.Analisar(estimate, limit), outputOptions));
+                var analysis = AnaliseOrcamento.Analisar(estimate, limit);
+                object output = budgetTotalsOnly ? new
+                {
+                    analysis.LimiteMensal, analysis.CustoEstimado, analysis.SaldoPrevisto,
+                    analysis.AcimaDoLimite, analysis.PercentualUtilizado
+                } : analysis;
+                Console.WriteLine(JsonSerializer.Serialize(output, outputOptions));
                 return 0;
             }
             if (args.Length == 4 && args[0] == "--budget-usage")
@@ -127,7 +133,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {

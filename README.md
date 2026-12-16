@@ -94,6 +94,11 @@ Uma análise opcional compara a estimativa de consumo com um **orçamento mensal
 dotnet run --project src/ConsumoEnergia -- --budget examples/cenario.json 100.00
 ```
 
+Para compartilhar só o resultado agregado, acrescente `--somente-totais`:
+o JSON mantém limite, custo, saldo, indicador de ultrapassagem e percentual,
+mas omite `maioresCustos` (nomes e valores por aparelho). Sem a opção,
+o ranking continua disponível.
+
 Use ponto para separar os centavos (ex.: `100.00`). O limite deve ficar entre R$ 0,01 e R$ 1.000.000,00. Saldo negativo indica ultrapassagem da meta. O ranking serve para revisão dos dados de consumo e **não** recomenda desligar equipamentos essenciais. O programa não acessa contas de energia, não altera tarifas e não promete redução real dos custos.
 
 ## Simular mudanças de horas por dia
