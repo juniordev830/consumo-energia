@@ -137,5 +137,29 @@ class ComparacaoEntradaTest(unittest.TestCase):
             self.assertEqual(row["diferencaCusto"], 0.1)
 
 
+    def test_comparacao_somente_totais_omite_detalhes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory, name) for name in ("antes.json", "depois.json"))
+            base = '{"tarifaPorKwh":2,"aparelhos":[{"nome":"Carga ficticia","watts":100,"horasPorDia":1,"dias":1}]}'
+            before.write_text(base)
+            after.write_text(base.replace('"watts":100', '"watts":50'))
+            command = [*CLI, "--compare", before, after]
+            def run(*flags):
+                return subprocess.run([*command, *flags], capture_output=True, text=True, timeout=20)
+
+            totals = run("--somente-totais")
+            self.assertEqual(totals.returncode, 0, totals.stderr)
+            self.assertEqual(json.loads(totals.stdout), {
+                "anterior": {"totalKwh": 0.1, "custoTotal": 0.2},
+                "novo": {"totalKwh": 0.05, "custoTotal": 0.1},
+                "diferencaTotalKwh": -0.05, "diferencaTotalCusto": -0.1,
+            })
+            self.assertNotIn("Carga ficticia", totals.stdout)
+            self.assertNotIn("tarifaPorKwh", totals.stdout)
+            invalid = run("--somente-totais", "--somente-alterados")
+            self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertEqual(before.read_text(), base)
+
+
 if __name__ == "__main__":
     unittest.main()

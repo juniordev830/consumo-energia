@@ -87,13 +87,22 @@ public static class Program
                 return 0;
             }
             var onlyChanged = args.Length == 4 && args[3] == "--somente-alterados";
-            if ((args.Length == 3 || onlyChanged) && args[0] == "--compare")
+            var comparisonTotalsOnly = args.Length == 4 && args[3] == "--somente-totais";
+            if ((args.Length == 3 || onlyChanged || comparisonTotalsOnly) && args[0] == "--compare")
             {
                 var before = ReadComparisonReport(args[1], options, "Cenario anterior");
                 var after = ReadComparisonReport(args[2], options, "Cenario novo");
                 var comparison = ComparadorCenarios.CompararRelatorios(before, after);
-                Console.WriteLine(JsonSerializer.Serialize(
-                    onlyChanged ? OnlyChanged(comparison) : comparison, outputOptions));
+                object comparisonOutput = comparisonTotalsOnly
+                    ? new
+                    {
+                        Anterior = new { before.TotalKwh, before.CustoTotal },
+                        Novo = new { after.TotalKwh, after.CustoTotal },
+                        comparison.DiferencaTotalKwh,
+                        comparison.DiferencaTotalCusto
+                    }
+                    : onlyChanged ? OnlyChanged(comparison) : comparison;
+                Console.WriteLine(JsonSerializer.Serialize(comparisonOutput, outputOptions));
                 return 0;
             }
             if ((args.Length == 3 || onlyChanged) && args[0] == "--simulate-tariff")
@@ -138,7 +147,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
         {
