@@ -100,6 +100,11 @@ incluído ou removido.
 dotnet run --project src/ConsumoEnergia -- --compare examples/cenario.json examples/cenario-economico.json --somente-alterados
 ```
 
+Para compartilhar só consumo e custo totais de cada cenário e suas diferenças,
+use `--compare ANTES.json DEPOIS.json --somente-totais`. O relatório não inclui
+nomes de aparelhos, suas linhas individuais nem o campo de tarifa. As opções
+`--somente-totais` e `--somente-alterados` não se combinam.
+
 ## Planejar um limite de gastos mensais
 
 Uma análise opcional compara a estimativa de consumo com um **orçamento mensal em reais** fornecido por você e mostra saldo previsto, percentual utilizado e os três aparelhos com maior custo estimado.
