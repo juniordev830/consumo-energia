@@ -44,6 +44,20 @@ A lâmpada representa 1,50 kWh (R$ 1,20) e o ventilador, 24 kWh (R$ 19,20).
 No JSON, os decimais usam ponto. O segundo comando deve imprimir
 `Testes internos OK`. Nenhum dos comandos altera o cenário.
 
+## Validar sem gerar relatório
+
+Use a mesma validação do cálculo antes de processar um cenário em um script:
+
+```bash
+dotnet build src/ConsumoEnergia --configuration Release
+dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll --validate examples/cenario.json
+```
+
+O exemplo termina com código **0** e sem saída da CLI. Um cenário inválido
+retorna **2** e escreve o motivo na saída de erros. O comando não altera o
+arquivo nem imprime relatório de consumo; trate os diagnósticos de cenários
+reais como privados, pois podem citar campos ou aparelhos.
+
 ## CI e limites
 
 O [workflow de CI](.github/workflows/ci.yml) compila em Release, executa
