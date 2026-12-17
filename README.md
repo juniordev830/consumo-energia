@@ -33,14 +33,37 @@ preserva a grafia informada.
 
 ```mermaid
 flowchart TD
-    files["1 ou 2 cenários JSON"] --> read["CLI: leitura e validação"]
-    read --> estimate["Estimador: kWh e custo"]
-    estimate -->|validação| quiet["Saída 0, sem relatório"]
-    estimate -->|consulta| report["Relatório JSON"]
-    estimate -->|comparação e planejamento| analysis["Diferenças, orçamento ou simulação"]
-    analysis --> report
-    read -. entrada inválida .-> error["Diagnóstico na saída de erro"]
-    estimate -. cenário inválido .-> error
+    subgraph entry["ENTRADA"]
+        files("Um ou dois cenários<br/>JSON local")
+        read("Leitura e validação<br/>Program.cs")
+        files -->|"fornece cenários"| read
+    end
+    subgraph domain["CÁLCULO E PLANEJAMENTO"]
+        estimate("Estimativa de kWh e custo<br/>Program.cs")
+        analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
+    end
+    subgraph outputs["SAÍDAS DA CLI"]
+        quiet("Validação bem-sucedida<br/>código 0, sem relatório")
+        report("Resultado<br/>relatório JSON")
+        error("Diagnóstico na saída de erro<br/>código 2")
+    end
+    read -->|"passa dados válidos"| estimate
+    estimate -->|"fornece estimativas"| analysis
+    estimate -->|"confirma --validate"| quiet
+    estimate -->|"informa consumo e custo"| report
+    analysis -->|"apresenta análise"| report
+    read -.->|"entrada inválida"| error
+    estimate -.->|"cenário inválido"| error
+    classDef blue fill:#f0f4ff,stroke:#5975a2,color:#17243b
+    classDef green fill:#effbf4,stroke:#537b66,color:#17243b
+    classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
+    class files,read blue
+    class estimate,analysis green
+    class quiet,report,error peach
+    style entry fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
+    style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
+    style outputs fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
+    linkStyle default stroke:#806b99,stroke-width:1.3px
 ```
 
 A [CLI](src/ConsumoEnergia/Program.cs) lê um cenário local (dois em `--compare`), valida a estrutura do JSON e usa o estimador para validar os valores e calcular kWh e custo. `--validate` executa essas verificações sem imprimir relatório; o processamento de entradas inválidas termina com código 2.
