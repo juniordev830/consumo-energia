@@ -29,6 +29,24 @@ o mesmo aparelho na validação, na comparação e na simulação. Acentos não
 são removidos: `Lâmpada` e `Lampada` continuam distintos. O relatório
 preserva a grafia informada.
 
+## Arquitetura e fluxo dos dados
+
+```mermaid
+flowchart TD
+    files["1 ou 2 cenários JSON"] --> read["CLI: leitura e validação"]
+    read --> estimate["Estimador: kWh e custo"]
+    estimate -->|validação| quiet["Saída 0, sem relatório"]
+    estimate -->|consulta| report["Relatório JSON"]
+    estimate -->|comparação e planejamento| analysis["Diferenças, orçamento ou simulação"]
+    analysis --> report
+    read -. entrada inválida .-> error["Diagnóstico na saída de erro"]
+    estimate -. cenário inválido .-> error
+```
+
+A [CLI](src/ConsumoEnergia/Program.cs) lê um cenário local (dois em `--compare`), valida a estrutura do JSON e usa o estimador para validar os valores e calcular kWh e custo. `--validate` executa essas verificações sem imprimir relatório; o processamento de entradas inválidas termina com código 2.
+
+A [comparação](src/ConsumoEnergia/ComparadorCenarios.cs), a [análise do orçamento](src/ConsumoEnergia/AnaliseOrcamento.cs), a [simulação de horas](src/ConsumoEnergia/SimuladorHoras.cs) e o [limite de uso](src/ConsumoEnergia/LimiteUso.cs) usam a mesma base de cálculo. A simulação de tarifa compara estimativas com tarifas diferentes; nenhum modo altera os arquivos de entrada. Para detalhes dos módulos, consulte o [guia do código](docs/ENGENHARIA_REVERSA.md).
+
 ## Executar
 
 Instale o SDK .NET 8 e execute na raiz:
