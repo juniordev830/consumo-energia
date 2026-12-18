@@ -29,31 +29,34 @@ o mesmo aparelho na validação, na comparação e na simulação. Acentos não
 são removidos: `Lâmpada` e `Lampada` continuam distintos. O relatório
 preserva a grafia informada.
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ## Arquitetura e fluxo dos dados
 
 ```mermaid
 flowchart TD
-    subgraph entry["ENTRADA"]
-        files("Um ou dois cenários<br/>JSON local")
-        read("Leitura e validação<br/>Program.cs")
-        files -->|"fornece cenários"| read
+    subgraph MAPA["Fluxo do projeto"]
+        subgraph entry["ENTRADA"]
+            files("Um ou dois cenários<br/>JSON local")
+            read("Leitura e validação<br/>Program.cs")
+            files -->|"fornece cenários"| read
+        end
+        subgraph domain["CÁLCULO E PLANEJAMENTO"]
+            estimate("Estimativa de kWh e custo<br/>Program.cs")
+            analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
+        end
+        subgraph outputs["SAÍDAS DA CLI"]
+            quiet("Validação bem-sucedida<br/>código 0, sem relatório")
+            report("Resultado<br/>relatório JSON")
+            error("Diagnóstico na saída de erro<br/>código 2")
+        end
+        read -->|"passa dados válidos"| estimate
+        estimate -->|"fornece estimativas"| analysis
+        estimate -->|"confirma --validate"| quiet
+        estimate -->|"informa consumo e custo"| report
+        analysis -->|"apresenta análise"| report
+        read -.->|"entrada inválida"| error
+        estimate -.->|"cenário inválido"| error
     end
-    subgraph domain["CÁLCULO E PLANEJAMENTO"]
-        estimate("Estimativa de kWh e custo<br/>Program.cs")
-        analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
-    end
-    subgraph outputs["SAÍDAS DA CLI"]
-        quiet("Validação bem-sucedida<br/>código 0, sem relatório")
-        report("Resultado<br/>relatório JSON")
-        error("Diagnóstico na saída de erro<br/>código 2")
-    end
-    read -->|"passa dados válidos"| estimate
-    estimate -->|"fornece estimativas"| analysis
-    estimate -->|"confirma --validate"| quiet
-    estimate -->|"informa consumo e custo"| report
-    analysis -->|"apresenta análise"| report
-    read -.->|"entrada inválida"| error
-    estimate -.->|"cenário inválido"| error
     classDef blue fill:#f0f4ff,stroke:#5975a2,color:#17243b
     classDef green fill:#effbf4,stroke:#537b66,color:#17243b
     classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
@@ -63,7 +66,7 @@ flowchart TD
     style entry fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style outputs fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
-    linkStyle default stroke:#806b99,stroke-width:1.3px
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642
 ```
 
 A [CLI](src/ConsumoEnergia/Program.cs) lê um cenário local (dois em `--compare`), valida a estrutura do JSON e usa o estimador para validar os valores e calcular kWh e custo. `--validate` executa essas verificações sem imprimir relatório; o processamento de entradas inválidas termina com código 2.
