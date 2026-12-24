@@ -45,7 +45,7 @@ public static class Estimador
                 throw new ArgumentException("Aparelho com nome, potencia, horas ou dias invalidos.");
             var nome = aparelho.Nome.Trim();
             if (!nomes.Add(IdentidadeAparelho.Chave(nome)))
-                throw new ArgumentException("Nome de aparelho repetido: " + nome);
+                throw new ArgumentException("Nome de aparelho repetido.");
 
             var kwh = aparelho.Watts / 1000m * aparelho.HorasPorDia * aparelho.Dias;
             var custo = decimal.Round(kwh * cenario.TarifaPorKwh, 2, MidpointRounding.AwayFromZero);
@@ -149,9 +149,9 @@ public static class Program
             throw new ArgumentException(
                 "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
-        catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
+        catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine("Erro: " + error.Message);
+            Console.Error.WriteLine("Erro: " + SafeDiagnostic(error));
             return 2;
         }
     }
@@ -163,15 +163,25 @@ public static class Program
             .ToArray()
     };
 
+    // Framework exceptions may include filesystem paths or user-supplied JSON keys.
+    private static string SafeDiagnostic(Exception error) => error switch
+    {
+        IOException or UnauthorizedAccessException => "Falha de acesso ao arquivo JSON.",
+        JsonException when error.Message == "Nome de campo JSON com Unicode incompleto." => error.Message,
+        JsonException => "JSON invalido ou campos obrigatorios ausentes (tarifaPorKwh, aparelhos, nome, watts, horasPorDia, dias).",
+        OverflowException => "Valor numerico fora do intervalo permitido.",
+        _ => error.Message
+    };
+
     private static Relatorio ReadComparisonReport(string path, JsonSerializerOptions options, string label)
     {
         try
         {
             return Estimador.Calcular(ReadScenario(path, options));
         }
-        catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException)
+        catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException or UnauthorizedAccessException)
         {
-            throw new ArgumentException(label + ": " + error.Message, error);
+            throw new ArgumentException(label + ": " + SafeDiagnostic(error), error);
         }
     }
 
@@ -293,7 +303,7 @@ public static class Program
                     throw new JsonException("Nome de campo JSON com Unicode incompleto.", error);
                 }
                 if (!names.Add(name))
-                    throw new ArgumentException("Campo JSON repetido: " + name);
+                    throw new ArgumentException("Campo JSON repetido.");
                 ValidateFields(property.Value);
             }
         }

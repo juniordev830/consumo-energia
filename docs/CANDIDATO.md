@@ -1,0 +1,31 @@
+# Candidato interno 0.1.1
+
+Estimador local .NET 8, sem dependências externas ao runtime. O ZIP contém
+somente fontes, documentação e exemplos fictícios; não inclui runtime,
+binários, dados privados nem credenciais. Não há licença autoral declarada:
+o candidato serve para validação interna, não autoriza redistribuição.
+
+Na raiz do clone, com Python 3 e SDK .NET 8 instalados:
+
+```sh
+python3 scripts/package_candidate.py /tmp/consumo-candidato.zip
+python3 scripts/test_candidate.py
+dotnet build src/ConsumoEnergia -c Release
+python3 scripts/benchmark.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
+```
+
+O destino deve ser novo. O manifesto lista hashes SHA-256 e a construção
+normaliza ordem/atributos. O teste compara dois ZIPs, extrai e compila com
+fontes NuGet vazias, roda a CLI real e verifica o cenário intacto.
+O benchmark mede inicialização do processo, leitura, cálculo e JSON para
+10, 100 e 500 aparelhos, cinco amostras após um aquecimento, sem garantir SLA.
+
+Para reverter, preserve os JSONs e compile a revisão anterior. Não há migração
+de dados nem alteração de arquivos de entrada. Use somente arquivos JSON comuns
+em diretórios confiáveis; não há isolamento contra objetos especiais ou
+diretórios hostis. Diagnósticos de erro omitem nomes/valores duplicados, chaves
+de JSON e caminhos do sistema. Relatórios detalhados contêm nomes: proteja
+os arquivos e revise antes de compartilhar.
+
+O cálculo usa a tarifa informada e não valida a conta real, tributos,
+bandeiras, demanda contratada ou medições da distribuidora.
