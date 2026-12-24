@@ -31,6 +31,33 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertEqual(result.stderr, "")
                     self.assertEqual(scenario.read_text(), source)
 
+    def test_limites_numericos_antes_do_arredondamento_decimal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            base = '{"tarifaPorKwh":T,"aparelhos":[{"nome":"Carga ficticia","watts":W,"horasPorDia":H,"dias":1}]}'
+            cases = [
+                ("1000.000000000000000000000000000001", "100", "1", 2),
+                ("1.000000000000000000000000000000001e3", "100", "1", 2),
+                ("1", "1000000.000000000000000000000000001", "1", 2),
+                ("1", "100", "24.000000000000000000000000000001", 2),
+                ("1", "100", "2.400000000000000000000000000001e1", 2),
+                ("-1e-100", "100", "1", 2),
+                ("1", "100", "-1e-100", 2),
+                ("1e3", "1e6", "24.000", 0),
+                ("0", "100", "0", 0),
+                ("999.999999999999999999999999999999", "100", "23.999999999999999999999999999999", 0),
+            ]
+            for tariff, watts, hours, code in cases:
+                with self.subTest(tariff=tariff, watts=watts, hours=hours):
+                    source = base.replace("T", tariff).replace("W", watts).replace("H", hours)
+                    scenario.write_text(source)
+                    result = subprocess.run([*CLI, "--validate", scenario],
+                                            capture_output=True, text=True, timeout=20)
+                    self.assertEqual((result.returncode, result.stdout), (code, ""))
+                    if code:
+                        self.assertNotIn("Carga ficticia", result.stderr)
+                    self.assertEqual(scenario.read_text(), source)
+
     def test_orcamento_somente_totais_omite_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")

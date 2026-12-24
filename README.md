@@ -16,6 +16,12 @@ MVP em **C# / .NET 8** para estimar o consumo mensal por aparelho e comparar o c
 
 Os campos `tarifaPorKwh` e `aparelhos` são obrigatórios. Cada aparelho precisa de `nome`, `watts`, `horasPorDia` e `dias`. Tarifa gratuita ou aparelho sem uso são representados com zero explícito em `tarifaPorKwh` ou `horasPorDia`; omitir um campo não equivale a zero.
 
+Tarifa (0 a 1000 R$/kWh), potência (acima de zero até 1.000.000 W) e
+horas (0 a 24 por dia) são verificadas antes do arredondamento para
+`decimal`, inclusive em notação exponencial JSON. Uma fração além
+do limite não é aceita mesmo quando arredondaria para o máximo;
+valores negativos não nulos também não são aceitos como zero.
+
 Cada cenário deve ser um arquivo JSON regular com no máximo **1 MB**
 (1.000.000 bytes). O programa verifica o tamanho antes de ler o conteúdo
 e rejeita arquivos maiores. Os documentos devem usar **UTF-8 válido**: bytes
@@ -37,7 +43,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph entry["ENTRADA"]
             files("Um ou dois cenários<br/>JSON local")
-            read("Leitura e validação<br/>Program.cs")
+            read("Leitura e validação literal<br/>Program.cs")
             files -->|"fornece cenários"| read
         end
         subgraph domain["CÁLCULO E PLANEJAMENTO"]

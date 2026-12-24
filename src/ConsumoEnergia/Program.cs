@@ -198,8 +198,81 @@ public static class Program
         var text = new System.Text.UTF8Encoding(false, true).GetString(content);
         using var document = JsonDocument.Parse(text);
         ValidateFields(document.RootElement);
+        ValidateScenarioNumericBounds(document.RootElement);
         return document.RootElement.Deserialize<Cenario>(options)
             ?? throw new ArgumentException("Esperado objeto JSON de cenario.");
+    }
+
+    // JSON numbers may be rounded by decimal conversion before domain validation.
+    // Check the literal magnitude first, including exponent notation.
+    private static void ValidateScenarioNumericBounds(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            return;
+        foreach (var property in root.EnumerateObject())
+        {
+            if (property.Name.Equals("tarifaPorKwh", StringComparison.OrdinalIgnoreCase))
+                ValidateNumericBound(property.Value, "1000", "Tarifa");
+            if (!property.Name.Equals("aparelhos", StringComparison.OrdinalIgnoreCase) ||
+                property.Value.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var item in property.Value.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    continue;
+                foreach (var field in item.EnumerateObject())
+                {
+                    if (field.Name.Equals("watts", StringComparison.OrdinalIgnoreCase))
+                        ValidateNumericBound(field.Value, "1000000", "Potencia");
+                    if (field.Name.Equals("horasPorDia", StringComparison.OrdinalIgnoreCase))
+                        ValidateNumericBound(field.Value, "24", "Horas diarias");
+                }
+            }
+        }
+    }
+
+    private static void ValidateNumericBound(JsonElement value, string maximum, string label)
+    {
+        if (value.ValueKind != JsonValueKind.Number)
+            return; // Strict deserialization handles other JSON types.
+        var literal = value.GetRawText();
+        var negative = literal[0] == '-';
+        var exponentIndex = literal.IndexOfAny(['e', 'E']);
+        var mantissa = literal[(negative ? 1 : 0)..(exponentIndex < 0 ? literal.Length : exponentIndex)];
+        var point = mantissa.IndexOf('.');
+        var integerDigits = point < 0 ? mantissa.Length : point;
+        var digits = mantissa.Replace(".", "", StringComparison.Ordinal);
+        var significant = digits.TrimStart('0');
+        if (significant.Length == 0)
+            return; // Both 0 and -0 denote zero.
+
+        long exponent = 0;
+        if (exponentIndex >= 0)
+        {
+            var exponentText = literal.AsSpan(exponentIndex + 1);
+            // A magnitude above the input size cannot be offset by the mantissa.
+            if (!long.TryParse(exponentText, NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out exponent))
+                exponent = exponentText[0] == '-' ? -2L * MaxScenarioBytes : 2L * MaxScenarioBytes;
+            exponent = Math.Clamp(exponent, -2L * MaxScenarioBytes, 2L * MaxScenarioBytes);
+        }
+        var magnitude = integerDigits - (digits.Length - significant.Length) + exponent;
+        var above = magnitude > maximum.Length;
+        if (magnitude == maximum.Length)
+        {
+            // Compare significant digits with the bound, padding either side with zeros.
+            for (int i = 0; i < Math.Max(significant.Length, maximum.Length); i++)
+            {
+                var left = i < significant.Length ? significant[i] : '0';
+                var right = i < maximum.Length ? maximum[i] : '0';
+                if (left == right)
+                    continue;
+                above = left > right;
+                break;
+            }
+        }
+        if (negative || above)
+            throw new ArgumentException(label + " fora do intervalo permitido.");
     }
 
     private static void ValidateFields(JsonElement value)

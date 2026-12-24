@@ -28,3 +28,11 @@ Os números são estimativas, sem leitura de medidor ou consulta à distribuidor
 - [ ] Anexar evidência de teste ou reprodução real.
 - [ ] Revisar acessibilidade, privacidade e licenças quando aplicável.
 - [ ] Submeter em branch separada e revisar antes de merge.
+
+### Limites numéricos no JSON
+
+A regressão em `tests/test_comparacao_entrada.py` usa a CLI real para
+verificar horas, potência e tarifa ligeiramente acima do limite,
+inclusive com exponentes, e negativos que arredondariam para zero.
+Os valores exatos no limite são aceitos; a validação não altera o arquivo.
+O cálculo permanece em decimal e conserva o arredondamento por aparelho.
