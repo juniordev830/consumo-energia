@@ -31,6 +31,22 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertEqual(result.stderr, "")
                     self.assertEqual(scenario.read_text(), source)
 
+    def test_erros_nao_repetem_nomes_ou_chaves_privadas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory, "entrada.json")
+            valid = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"PRIVATE_FIXTURE","watts":100,"horasPorDia":1,"dias":1}]}'
+            duplicate_device = valid.replace(']}', ',{"nome":"PRIVATE_FIXTURE","watts":10,"horasPorDia":1,"dias":1}]}')
+            duplicate_key = valid.replace('"tarifaPorKwh":1', '"PRIVATE_FIXTURE":1,"PRIVATE_FIXTURE":2,"tarifaPorKwh":1')
+            malformed = valid.replace('"tarifaPorKwh":1', '"PRIVATE_FIXTURE": invalid,"tarifaPorKwh":1')
+            for payload in (duplicate_device, duplicate_key, malformed):
+                file.write_text(payload)
+                for mode in ([str(file)], ["--validate", str(file)], ["--compare", str(file), str(file)]):
+                    with self.subTest(payload=payload, mode=mode[0]):
+                        result = subprocess.run([*CLI, *mode], capture_output=True, text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
+                        self.assertEqual(file.read_text(), payload)
+
     def test_limites_numericos_antes_do_arredondamento_decimal(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")

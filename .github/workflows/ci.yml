@@ -56,3 +56,7 @@ jobs:
         run: python tests/test_simulacao_de_tarifa.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
       - name: Verify comparison recovery with synthetic scenarios
         run: python tests/test_comparacao_entrada.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll
+      - name: Verify internal source candidate and synthetic benchmark
+        run: |
+          python3 scripts/test_candidate.py
+          python3 scripts/benchmark.py dotnet src/ConsumoEnergia/bin/Release/net8.0/ConsumoEnergia.dll

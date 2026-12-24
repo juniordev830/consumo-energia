@@ -223,3 +223,7 @@ simulação sem filtro.
 
 Informe de 0 a 1000 R$/kWh, com ponto decimal. O programa não busca tarifas
 nem calcula o valor real de uma conta de energia.
+
+## Candidato interno versionado
+
+Consulte o [guia do candidato 0.1.1](docs/CANDIDATO.md) para construir o ZIP de fontes, validar a CLI extraída, medir desempenho e reverter. Diagnósticos não reproduzem nomes duplicados, chaves privadas nem caminhos de falhas de acesso. A licença autoral permanece pendente; não é distribuição comercial autorizada.
