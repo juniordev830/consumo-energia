@@ -16,15 +16,18 @@ python3 scripts/benchmark.py dotnet src/ConsumoEnergia/bin/Release/net8.0/Consum
 
 O destino deve ser novo. O manifesto lista hashes SHA-256 e a construção
 normaliza ordem/atributos. O teste compara dois ZIPs, extrai e compila com
-fontes NuGet vazias, roda a CLI real e verifica o cenário intacto.
+fontes NuGet vazias, roda a CLI real, repete as regressões de comparação/tarifa
+na versão extraída e verifica o cenário intacto.
 O benchmark mede inicialização do processo, leitura, cálculo e JSON para
 10, 100 e 500 aparelhos, cinco amostras após um aquecimento, sem garantir SLA.
 
 Para reverter, preserve os JSONs e compile a revisão anterior. Não há migração
 de dados nem alteração de arquivos de entrada. Use somente arquivos JSON comuns
 em diretórios confiáveis; não há isolamento contra objetos especiais ou
-diretórios hostis. Diagnósticos de erro omitem nomes/valores duplicados, chaves
-de JSON e caminhos do sistema. Relatórios detalhados contêm nomes: proteja
+diretórios hostis. O programa rejeita links simbólicos e pontos de nova análise
+nos componentes do caminho, mas a inspeção não é atômica com a abertura.
+Diagnósticos de erro omitem nomes/valores duplicados, chaves de JSON, caminhos
+do sistema e bytes inválidos UTF-8. Relatórios detalhados contêm nomes: proteja
 os arquivos e revise antes de compartilhar.
 
 O cálculo usa a tarifa informada e não valida a conta real, tributos,

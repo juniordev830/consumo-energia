@@ -16,7 +16,7 @@ Se algo não puder ser executado, registrar como pendente, sem afirmar sucesso. 
 
 ## Casos para revisão
 
-Testar potência zero, tarifa inválida, dias acima de 31, UTF-8 inválido, arquivo maior que 1 MB e soma monetária com arredondamento por aparelho.
+Testar potência zero, tarifa inválida, dias acima de 31, UTF-8 inválido sem bytes no diagnóstico, links no arquivo ou pasta, arquivo maior que 1 MB e soma monetária com arredondamento por aparelho.
 
 ## Próxima evolução
 

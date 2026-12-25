@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from zipfile import ZipFile
@@ -53,6 +54,11 @@ class CandidateTest(unittest.TestCase):
             result = json.loads(run("--simulate-tariff", fixture, "2"))
             self.assertEqual(result["diferencaTotalCusto"], 15)
             self.assertEqual(fixture.read_bytes(), before)
+            # Execute the same CLI regressions on the extracted application.
+            tests = Path(__file__).resolve().parents[1] / "tests"
+            for script in ("test_comparacao_entrada.py", "test_simulacao_de_tarifa.py"):
+                subprocess.run([sys.executable, str(tests / script), *cli],
+                               cwd=clean, check=True, timeout=120)
             print(f"Candidato 2x: {a.stat().st_size} bytes SHA256 {digest}")
 
 

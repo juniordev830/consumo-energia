@@ -47,6 +47,56 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
                         self.assertEqual(file.read_text(), payload)
 
+    def test_rejeita_links_sem_ler_o_destino(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            original = root / "original"
+            original.mkdir()
+            scenario = original / "cenario.json"
+            source = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"PRIVATE_FIXTURE","watts":100,"horasPorDia":1,"dias":1}]}'
+            scenario.write_text(source)
+            file_link = root / "link.json"
+            directory_link = root / "link-dir"
+            broken_link = root / "broken.json"
+            try:
+                file_link.symlink_to(scenario)
+                directory_link.symlink_to(original, target_is_directory=True)
+                broken_link.symlink_to(root / "missing.json")
+            except (NotImplementedError, OSError) as error:
+                self.skipTest(f"Links indisponiveis nesta plataforma: {type(error).__name__}")
+
+            for link in (file_link, directory_link / scenario.name, broken_link):
+                for args in ([link], ["--validate", link],
+                             ["--compare", link, scenario], ["--compare", scenario, link]):
+                    with self.subTest(link=link.name, args=args[0]):
+                        result = subprocess.run([*CLI, *map(str, args)],
+                                                capture_output=True, text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertIn("link", result.stderr.lower())
+                        self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
+                        self.assertNotIn(str(root), result.stderr)
+                        self.assertEqual(scenario.read_text(), source)
+
+            ordinary = subprocess.run([*CLI, "--validate", scenario],
+                                      capture_output=True, text=True, timeout=20)
+            self.assertEqual((ordinary.returncode, ordinary.stdout, ordinary.stderr), (0, "", ""))
+
+    def test_utf8_invalido_nao_expoe_bytes_ou_posicao(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "cenario.json")
+            payload = b'{"tarifaPorKwh":1,"aparelhos":[{"nome":"PRIVATE_FIXTURE\xff","watts":100,"horasPorDia":1,"dias":1}]}'
+            path.write_bytes(payload)
+            for args in ([path], ["--validate", path], ["--compare", path, path]):
+                with self.subTest(args=args[0]):
+                    result = subprocess.run([*CLI, *map(str, args)],
+                                            capture_output=True, text=True, timeout=20)
+                    self.assertEqual((result.returncode, result.stdout), (2, ""))
+                    self.assertIn("UTF-8", result.stderr)
+                    self.assertNotIn("[FF]", result.stderr)
+                    self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
+                    self.assertNotIn("index", result.stderr)
+                    self.assertEqual(path.read_bytes(), payload)
+
     def test_limites_numericos_antes_do_arredondamento_decimal(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")

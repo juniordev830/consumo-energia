@@ -14,7 +14,7 @@ O SDK .NET 8 compila uma aplicação de terminal. A entrada é um arquivo JSON d
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| [Program.cs](../src/ConsumoEnergia/Program.cs) | Despacha argumentos. Limita a leitura a 1.000.000 bytes, valida UTF-8 e rejeita chaves JSON duplicadas mesmo com diferença de caixa. Também abriga os modelos e o estimador. |
+| [Program.cs](../src/ConsumoEnergia/Program.cs) | Despacha argumentos. Rejeita links no caminho, limita a leitura a 1.000.000 bytes, valida UTF-8 e rejeita chaves JSON duplicadas mesmo com diferença de caixa. Também abriga os modelos e o estimador. |
 | [ComparadorCenarios.cs](../src/ConsumoEnergia/ComparadorCenarios.cs) | Estima os dois cenários e calcula diferenças por aparelho e no total. |
 | [AnaliseOrcamento.cs](../src/ConsumoEnergia/AnaliseOrcamento.cs) | Compara um relatório já calculado com o limite mensal e lista os maiores custos. |
 | [SimuladorHoras.cs](../src/ConsumoEnergia/SimuladorHoras.cs) | Cria um cenário derivado com novas horas de uso e delega a comparação. |

@@ -167,6 +167,7 @@ public static class Program
     private static string SafeDiagnostic(Exception error) => error switch
     {
         IOException or UnauthorizedAccessException => "Falha de acesso ao arquivo JSON.",
+        System.Text.DecoderFallbackException => "Arquivo JSON deve usar UTF-8 valido.",
         JsonException when error.Message == "Nome de campo JSON com Unicode incompleto." => error.Message,
         JsonException => "JSON invalido ou campos obrigatorios ausentes (tarifaPorKwh, aparelhos, nome, watts, horasPorDia, dias).",
         OverflowException => "Valor numerico fora do intervalo permitido.",
@@ -189,10 +190,8 @@ public static class Program
 
     private static Cenario ReadScenario(string path, JsonSerializerOptions options)
     {
-        if (!File.Exists(path))
-            throw new ArgumentException("Caminho deve apontar para um arquivo JSON existente.");
-
-        using var file = File.OpenRead(path);
+        var fullPath = ValidateScenarioPath(path);
+        using var file = File.OpenRead(fullPath);
         if (file.Length > MaxScenarioBytes)
             throw new ArgumentException("Cenario excede limite de 1 MB.");
 
@@ -211,6 +210,41 @@ public static class Program
         ValidateScenarioNumericBounds(document.RootElement);
         return document.RootElement.Deserialize<Cenario>(options)
             ?? throw new ArgumentException("Esperado objeto JSON de cenario.");
+    }
+
+    // Inspect each component before accessing its descendants. These checks reject
+    // stable links, including broken ones, but do not sandbox a hostile directory.
+    private static string ValidateScenarioPath(string path)
+    {
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(path);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException("Caminho deve apontar para um arquivo JSON existente.");
+        }
+
+        var ancestors = new Stack<DirectoryInfo>();
+        for (var directory = new FileInfo(fullPath).Directory; directory is not null; directory = directory.Parent)
+            ancestors.Push(directory);
+
+        foreach (var directory in ancestors)
+            RejectLink(File.GetAttributes(directory.FullName));
+
+        var attributes = File.GetAttributes(fullPath);
+        RejectLink(attributes);
+        if ((attributes & FileAttributes.Directory) != 0)
+            throw new ArgumentException("Caminho deve apontar para um arquivo JSON existente.");
+
+        return fullPath;
+    }
+
+    private static void RejectLink(FileAttributes attributes)
+    {
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+            throw new ArgumentException("Caminho do cenario nao pode conter links simbolicos ou pontos de nova analise.");
     }
 
     // JSON numbers may be rounded by decimal conversion before domain validation.
