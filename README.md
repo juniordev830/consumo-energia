@@ -24,8 +24,12 @@ valores negativos não nulos também não são aceitos como zero.
 
 Cada cenário deve ser um arquivo JSON regular com no máximo **1 MB**
 (1.000.000 bytes). O programa verifica o tamanho antes de ler o conteúdo
-e rejeita arquivos maiores. Os documentos devem usar **UTF-8 válido**: bytes
-inválidos são rejeitados, evitando substituir silenciosamente caracteres em
+e rejeita arquivos maiores. Links simbólicos e pontos de nova análise no
+arquivo ou nas pastas do caminho são recusados; informe o caminho direto.
+Use diretórios confiáveis e arquivos comuns: essa inspeção não protege contra
+troca concorrente do caminho ou objetos especiais do sistema. Os documentos devem usar **UTF-8 válido**: bytes
+inválidos são rejeitados sem reproduzir os bytes ou a posição no diagnóstico,
+evitando substituir silenciosamente caracteres em
 nomes dos aparelhos. O BOM UTF-8 é aceito, mas arquivos UTF-16/UTF-32 não são
 interpretados como JSON UTF-8. Nomes de campos com escapes Unicode incompletos são rejeitados com diagnóstico. Esse limite também se aplica aos dois cenários
 passados no modo de comparação.
@@ -43,7 +47,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph entry["ENTRADA"]
             files("Um ou dois cenários<br/>JSON local")
-            read("Leitura e validação literal<br/>Program.cs")
+            read("Caminho, leitura e validação literal<br/>Program.cs")
             files -->|"fornece cenários"| read
         end
         subgraph domain["CÁLCULO E PLANEJAMENTO"]
