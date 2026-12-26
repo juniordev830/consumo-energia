@@ -37,6 +37,35 @@ def main(cli):
         assert result["diferencaTotalCusto"] == 0.02
         assert all(row["diferencaKwh"] == 0 for row in result["porAparelho"])
 
+        # Aggregate simulation results must be shareable without naming
+        # appliances, disclosing tariffs or the individual simulated hours.
+        def totals(report):
+            return {
+                side: {key: report[side][key] for key in ("totalKwh", "custoTotal")}
+                for side in ("anterior", "novo")
+            } | {key: report[key] for key in ("diferencaTotalKwh", "diferencaTotalCusto")}
+
+        aggregate = run("--simulate-tariff", scenario, "0.3", "--somente-totais")
+        assert aggregate.returncode == 0, aggregate.stderr
+        assert json.loads(aggregate.stdout) == totals(result)
+        assert aggregate.stdout == run("--compare", scenario, alternative, "--somente-totais").stdout
+
+        hours = run("--simulate", scenario, "Carga A", "0:30")
+        assert hours.returncode == 0, hours.stderr
+        aggregate_hours = run("--simulate", scenario, "Carga A", "0:30", "--somente-totais")
+        assert aggregate_hours.returncode == 0, aggregate_hours.stderr
+        assert json.loads(aggregate_hours.stdout) == totals(json.loads(hours.stdout)["comparacao"])
+        assert "Carga A" not in aggregate_hours.stdout
+        for options in [
+            ("--simulate-tariff", scenario, "1001", "--somente-totais"),
+            ("--simulate", scenario, "Carga A", "24:01", "--somente-totais"),
+            ("--simulate", scenario, "Ausente", "1", "--somente-totais"),
+            ("--simulate-tariff", scenario, "0.3", "--somente-totais", "--somente-alterados"),
+        ]:
+            invalid = run(*options)
+            assert invalid.returncode == 2 and not invalid.stdout, options
+        assert scenario.read_bytes() == original
+
         for tariff, expected in [("0", 0), ("0.10", 0.02), ("1000", 100), ("01000.000", 100), ("999.999999999999999999999999999999", 100)]:
             command = run("--simulate-tariff", scenario, tariff)
             assert command.returncode == 0, (tariff, command.stderr)
