@@ -60,7 +60,7 @@ flowchart TD
         end
         subgraph outputs["SAÍDAS DA CLI"]
             quiet("Validação bem-sucedida<br/>código 0, sem relatório")
-            report("Resultado<br/>relatório JSON detalhado ou agregado")
+            report("Resultado<br/>relatório JSON detalhado ou agregado<br/>inclusive cenário único")
             error("Diagnóstico na saída de erro<br/>código 2")
         end
         read -->|"passa dados válidos"| estimate
@@ -101,6 +101,18 @@ e `custoTotal` de **R$ 20,40**, usando a tarifa fictícia de R$ 0,80/kWh.
 A lâmpada representa 1,50 kWh (R$ 1,20) e o ventilador, 24 kWh (R$ 19,20).
 No JSON, os decimais usam ponto. O segundo comando deve imprimir
 `Testes internos OK`. Nenhum dos comandos altera o cenário.
+
+Para compartilhar somente os totais de um cenário, sem a tarifa ou os nomes
+e os valores individuais, use:
+
+```bash
+dotnet run --project src/ConsumoEnergia -- examples/cenario.json --somente-totais
+```
+
+O JSON contém exclusivamente `totalKwh` e `custoTotal`. A validação integral
+do cenário continua obrigatória e o arquivo não é alterado. O comando sem
+a opção preserva o relatório detalhado original. Os totais ainda podem
+revelar informações sobre uso e custos: revise antes de compartilhar.
 
 ## Validar sem gerar relatório
 
