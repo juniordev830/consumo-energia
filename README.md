@@ -26,6 +26,10 @@ Cada cenário deve ser um arquivo JSON regular com no máximo **1 MB**
 (1.000.000 bytes). O programa verifica o tamanho antes de ler o conteúdo
 e rejeita arquivos maiores. Links simbólicos e pontos de nova análise no
 arquivo ou nas pastas do caminho são recusados; informe o caminho direto.
+No Linux, uma consulta `statx` (kernel 4.11+, libc com suporte) exige arquivo
+regular antes da abertura: FIFOs, sockets e dispositivos são recusados.
+Se não for possível verificar o tipo, a leitura falha. Em outros sistemas,
+a proteção contra objetos especiais não foi validada.
 Use diretórios confiáveis e arquivos comuns: essa inspeção não protege contra
 troca concorrente do caminho ou objetos especiais do sistema. Os documentos devem usar **UTF-8 válido**: bytes
 inválidos são rejeitados sem reproduzir os bytes ou a posição no diagnóstico,

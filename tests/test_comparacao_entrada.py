@@ -1,5 +1,6 @@
 """Verifica validação, orçamento e comparação na CLI real."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -80,6 +81,27 @@ class ComparacaoEntradaTest(unittest.TestCase):
             ordinary = subprocess.run([*CLI, "--validate", scenario],
                                       capture_output=True, text=True, timeout=20)
             self.assertEqual((ordinary.returncode, ordinary.stdout, ordinary.stderr), (0, "", ""))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Verificacao de tipos no Linux")
+    def test_rejeita_objetos_especiais_sem_abrir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            scenario = root / "cenario.json"
+            source = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"Ficticio","watts":100,"horasPorDia":1,"dias":1}]}'
+            scenario.write_text(source)
+            fifo = root / "private-fifo.json"
+            os.mkfifo(fifo)
+            special = fifo
+            for args in ([special], ["--validate", special],
+                         ["--compare", special, scenario], ["--compare", scenario, special]):
+                with self.subTest(special=special.name, mode=args[0]):
+                    result = subprocess.run([*CLI, *map(str, args)],
+                                            capture_output=True, text=True, timeout=2)
+                    self.assertEqual((result.returncode, result.stdout), (2, ""))
+                    self.assertIn("arquivo JSON regular", result.stderr)
+                    self.assertNotIn(str(root), result.stderr)
+                    self.assertNotIn(special.name, result.stderr)
+                    self.assertEqual(scenario.read_text(), source)
 
     def test_utf8_invalido_nao_expoe_bytes_ou_posicao(self):
         with tempfile.TemporaryDirectory() as directory:

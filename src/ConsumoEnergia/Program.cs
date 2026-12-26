@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -238,7 +239,45 @@ public static class Program
         if ((attributes & FileAttributes.Directory) != 0)
             throw new ArgumentException("Caminho deve apontar para um arquivo JSON existente.");
 
+        if (OperatingSystem.IsLinux())
+            RequireLinuxRegularFile(fullPath);
+
         return fullPath;
+    }
+
+    // Linux statx uses a fixed 256-byte UAPI structure; these two fields have
+    // stable offsets across supported architectures. Unlike FileAttributes,
+    // the type bits distinguish FIFO, sockets and devices before opening.
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct LinuxFileStatus
+    {
+        [FieldOffset(0)] public uint Mask;
+        [FieldOffset(28)] public ushort Mode;
+    }
+
+    [DllImport("libc", EntryPoint = "statx")]
+    private static extern int LinuxStatx(int dirfd, [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        int flags, uint mask, out LinuxFileStatus status);
+
+    private static void RequireLinuxRegularFile(string path)
+    {
+        const int atCurrentDirectory = -100;
+        const int noFollow = 0x100;
+        const uint statxType = 0x0001;
+        const int typeMask = 0xf000;
+        const int regularFile = 0x8000;
+
+        try
+        {
+            if (LinuxStatx(atCurrentDirectory, path, noFollow, statxType, out var status) != 0 ||
+                (status.Mask & statxType) == 0 || (status.Mode & typeMask) != regularFile)
+                throw new ArgumentException("Caminho deve apontar para um arquivo JSON regular.");
+        }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException)
+        {
+            // Don't silently open an unchecked FIFO on older Linux environments.
+            throw new ArgumentException("Nao foi possivel confirmar o tipo do arquivo JSON regular.");
+        }
     }
 
     private static void RejectLink(FileAttributes attributes)
