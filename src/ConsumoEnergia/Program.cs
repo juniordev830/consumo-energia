@@ -95,24 +95,18 @@ public static class Program
                 var after = ReadComparisonReport(args[2], options, "Cenario novo");
                 var comparison = ComparadorCenarios.CompararRelatorios(before, after);
                 object comparisonOutput = comparisonTotalsOnly
-                    ? new
-                    {
-                        Anterior = new { before.TotalKwh, before.CustoTotal },
-                        Novo = new { after.TotalKwh, after.CustoTotal },
-                        comparison.DiferencaTotalKwh,
-                        comparison.DiferencaTotalCusto
-                    }
+                    ? OnlyTotals(comparison)
                     : onlyChanged ? OnlyChanged(comparison) : comparison;
                 Console.WriteLine(JsonSerializer.Serialize(comparisonOutput, outputOptions));
                 return 0;
             }
-            if ((args.Length == 3 || onlyChanged) && args[0] == "--simulate-tariff")
+            if ((args.Length == 3 || onlyChanged || comparisonTotalsOnly) && args[0] == "--simulate-tariff")
             {
                 var tariff = ReadSimulationTariff(args[2]);
                 var scenario = ReadScenario(args[1], options);
                 var comparison = ComparadorCenarios.Comparar(scenario, scenario with { TarifaPorKwh = tariff });
                 Console.WriteLine(JsonSerializer.Serialize(
-                    onlyChanged ? OnlyChanged(comparison) : comparison, outputOptions));
+                    comparisonTotalsOnly ? OnlyTotals(comparison) : onlyChanged ? OnlyChanged(comparison) : comparison, outputOptions));
                 return 0;
             }
             var budgetTotalsOnly = args.Length == 4 && args[3] == "--somente-totais";
@@ -139,16 +133,18 @@ public static class Program
                     LimiteUso.Calcular(scenario, args[2], limit), outputOptions));
                 return 0;
             }
-            if (args.Length == 4 && args[0] == "--simulate")
+            var hoursTotalsOnly = args.Length == 5 && args[4] == "--somente-totais";
+            if ((args.Length == 4 || hoursTotalsOnly) && args[0] == "--simulate")
             {
                 var hours = ReadSimulationHours(args[3]);
                 var scenario = ReadScenario(args[1], options);
+                var simulation = SimuladorHoras.Simular(scenario, args[2], hours);
                 Console.WriteLine(JsonSerializer.Serialize(
-                    SimuladorHoras.Simular(scenario, args[2], hours), outputOptions));
+                    hoursTotalsOnly ? OnlyTotals(simulation.Comparacao) : simulation, outputOptions));
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados|--somente-totais] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM [--somente-totais] | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException or UnauthorizedAccessException)
         {
@@ -156,6 +152,15 @@ public static class Program
             return 2;
         }
     }
+
+    // All comparison-style aggregate reports share the same shape.
+    private static object OnlyTotals(ComparacaoCenarios comparison) => new
+    {
+        Anterior = new { comparison.Anterior.TotalKwh, comparison.Anterior.CustoTotal },
+        Novo = new { comparison.Novo.TotalKwh, comparison.Novo.CustoTotal },
+        comparison.DiferencaTotalKwh,
+        comparison.DiferencaTotalCusto
+    };
 
     private static ComparacaoCenarios OnlyChanged(ComparacaoCenarios comparison) => comparison with
     {

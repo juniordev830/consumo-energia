@@ -60,7 +60,7 @@ flowchart TD
         end
         subgraph outputs["SAÍDAS DA CLI"]
             quiet("Validação bem-sucedida<br/>código 0, sem relatório")
-            report("Resultado<br/>relatório JSON")
+            report("Resultado<br/>relatório JSON detalhado ou agregado")
             error("Diagnóstico na saída de erro<br/>código 2")
         end
         read -->|"passa dados válidos"| estimate
@@ -189,6 +189,12 @@ dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json "Lam
 
 O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas horas devem ficar entre **0 e 24**. Use ponto para horas decimais ou `H:MM` para horas e minutos (`2:30` equivale a `2.5`). Em `H:MM`, use dois dígitos para os minutos; o limite é `24:00`. Uma diferença negativa de custo indica redução estimada, não economia garantida na conta real. Os testes internos abrangem redução, simulação sem alteração, aparelho inexistente e horas inválidas.
 
+Para compartilhar apenas totais antes e depois e suas diferenças, acrescente
+`--somente-totais`. A saída tem a mesma estrutura agregada do comparador: não
+contém nome do aparelho, linhas individuais, horas originais/simuladas ou tarifa.
+Os cálculos e validações continuam iguais; revise os totais antes de compartilhar,
+pois valores agregados também podem ser sensíveis.
+
 ## Documentação de desenvolvimento
 
 O [guia de validação e evolução](docs/GUIA_DE_VALIDACAO.md) reúne os comandos de verificação e os próximos incrementos. O [guia do código](docs/ENGENHARIA_REVERSA.md) explica os contratos da CLI, os modelos e um roteiro de estudo.
@@ -228,6 +234,11 @@ O filtro opcional mantém em `porAparelho` só os aparelhos cujo custo
 estimado mudou em centavos. Se nenhum mudar, a lista fica vazia. Os totais
 e os relatórios completos `anterior` e `novo` continuam iguais aos da
 simulação sem filtro.
+
+A alternativa `--somente-totais` mantém apenas totais de kWh/custo antes e
+depois, e suas diferenças, no mesmo formato de `--compare --somente-totais`.
+Não imprime tarifas ou dados individuais, nem modifica o cenário. Não combine
+essa opção com `--somente-alterados`.
 
 Informe de 0 a 1000 R$/kWh, com ponto decimal. O programa não busca tarifas
 nem calcula o valor real de uma conta de energia.
