@@ -24,6 +24,34 @@ def main(cli):
         def run(*args):
             return subprocess.run([*cli, *args], capture_output=True, text=True, timeout=20)
 
+        # The ordinary report also needs a privacy-preserving projection.
+        direct = run(scenario)
+        assert direct.returncode == 0, direct.stderr
+        full_report = json.loads(direct.stdout)
+        aggregate_direct = run(scenario, "--somente-totais")
+        assert aggregate_direct.returncode == 0, aggregate_direct.stderr
+        assert json.loads(aggregate_direct.stdout) == {
+            key: full_report[key] for key in ("totalKwh", "custoTotal")
+        }
+        assert "Carga A" not in aggregate_direct.stdout
+        assert "tarifaPorKwh" not in aggregate_direct.stdout
+        for options in [
+            (scenario, "--somente-totais", "--somente-totais"),
+            (scenario, "--somente-alterados"),
+            ("--validate", scenario, "--somente-totais"),
+        ]:
+            invalid = run(*options)
+            assert invalid.returncode == 2 and not invalid.stdout, options
+        damaged = Path(directory, "invalido.json")
+        damaged.write_text(json.dumps({**initial, "aparelhos": [
+            *initial["aparelhos"], {"nome": "Fixture privada", "watts": 0,
+                                   "horasPorDia": 0, "dias": 1}
+        ]}), encoding="utf-8")
+        invalid = run(damaged, "--somente-totais")
+        assert invalid.returncode == 2 and not invalid.stdout
+        assert "Fixture privada" not in invalid.stderr
+        assert scenario.read_bytes() == original
+
         estimate = run("--simulate-tariff", scenario, "0.3")
         assert estimate.returncode == 0, estimate.stderr
         result = json.loads(estimate.stdout)

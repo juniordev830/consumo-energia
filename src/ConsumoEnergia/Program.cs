@@ -81,10 +81,14 @@ public static class Program
                 _ = Estimador.Calcular(ReadScenario(args[1], options));
                 return 0;
             }
-            if (args.Length == 1)
+            var reportTotalsOnly = args.Length == 2 && args[1] == "--somente-totais"
+                && !args[0].StartsWith("--", StringComparison.Ordinal);
+            if (args.Length == 1 || reportTotalsOnly)
             {
                 var scenario = ReadScenario(args[0], options);
-                Console.WriteLine(JsonSerializer.Serialize(Estimador.Calcular(scenario), outputOptions));
+                var report = Estimador.Calcular(scenario);
+                Console.WriteLine(JsonSerializer.Serialize(
+                    reportTotalsOnly ? OnlyTotals(report) : report, outputOptions));
                 return 0;
             }
             var onlyChanged = args.Length == 4 && args[3] == "--somente-alterados";
@@ -144,7 +148,7 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados|--somente-totais] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM [--somente-totais] | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json [--somente-totais] | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados|--somente-totais] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM [--somente-totais] | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException or UnauthorizedAccessException)
         {
@@ -153,11 +157,14 @@ public static class Program
         }
     }
 
+    // Single-scenario and comparison projections share exactly the same fields.
+    private static object OnlyTotals(Relatorio report) => new { report.TotalKwh, report.CustoTotal };
+
     // All comparison-style aggregate reports share the same shape.
     private static object OnlyTotals(ComparacaoCenarios comparison) => new
     {
-        Anterior = new { comparison.Anterior.TotalKwh, comparison.Anterior.CustoTotal },
-        Novo = new { comparison.Novo.TotalKwh, comparison.Novo.CustoTotal },
+        Anterior = OnlyTotals(comparison.Anterior),
+        Novo = OnlyTotals(comparison.Novo),
         comparison.DiferencaTotalKwh,
         comparison.DiferencaTotalCusto
     };

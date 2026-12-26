@@ -48,6 +48,8 @@ class CandidateTest(unittest.TestCase):
             self.assertEqual(run("--validate", fixture), b"")
             report = json.loads(run(fixture))
             self.assertEqual((report["totalKwh"], report["custoTotal"]), (15, 15))
+            self.assertEqual(json.loads(run(fixture, "--somente-totais")),
+                             {"totalKwh": 15, "custoTotal": 15})
             result = json.loads(run("--budget", fixture, "20", "--somente-totais"))
             self.assertEqual(result["saldoPrevisto"], 5)
             self.assertNotIn("maioresCustos", result)
