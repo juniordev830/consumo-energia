@@ -90,6 +90,48 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertNotIn(name, result.stderr)
                         self.assertEqual(scenario.read_text(), valid)
 
+    def test_nomes_sem_conteudo_grafico_sao_recusados(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+
+            def source(name):
+                return json.dumps({"tarifaPorKwh": 1, "aparelhos": [
+                    {"nome": name, "watts": 100, "horasPorDia": 1, "dias": 1}
+                ]})
+
+            for name in ("\u200b", "\u2060\u00ad", "\u0301\ufe0f", " \u200d "):
+                payload = source(name)
+                scenario.write_text(payload)
+                for args in ([scenario], ["--validate", scenario],
+                             ["--compare", scenario, scenario],
+                             [scenario, "--somente-totais"]):
+                    with self.subTest(name=repr(name), mode=args[0]):
+                        result = subprocess.run([*CLI, *args], capture_output=True,
+                                                text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertIn("nome", result.stderr.lower())
+                        self.assertEqual(scenario.read_text(), payload)
+
+            for name in ("A\u0301", "Carga fictícia 👩‍🔧", "مسار", "123", "!"):
+                payload = source(name)
+                scenario.write_text(payload)
+                result = subprocess.run([*CLI, scenario], capture_output=True,
+                                        text=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["aparelhos"][0]["nome"], name)
+                self.assertEqual(scenario.read_text(), payload)
+
+            payload = source("Carga ficticia")
+            scenario.write_text(payload)
+            for name in ("\u200b", "\u0301"):
+                for args in (["--simulate", scenario, name, "2"],
+                             ["--budget-usage", scenario, name, "1"]):
+                    result = subprocess.run([*CLI, *args], capture_output=True,
+                                            text=True, timeout=20)
+                    self.assertEqual((result.returncode, result.stdout), (2, ""))
+                    self.assertIn("Nome do aparelho invalido", result.stderr)
+                    self.assertEqual(scenario.read_text(), payload)
+
     def test_rejeita_links_sem_ler_o_destino(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

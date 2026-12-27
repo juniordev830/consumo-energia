@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -22,10 +24,27 @@ internal static class IdentidadeAparelho
 
     // Controles são rejeitados antes do Trim, inclusive os que parecem espaços.
     // Caracteres de junção (ZWJ/ZWNJ) e acentos continuam permitidos.
-    internal static bool NomeValido(string? nome) =>
-        !string.IsNullOrWhiteSpace(nome) && nome.Length <= 100 &&
-        !nome.Any(c => char.IsControl(c) || c is '\u061C' or '\u200E' or '\u200F' or
-            >= '\u2028' and <= '\u202E' or >= '\u2066' and <= '\u2069');
+    internal static bool NomeValido(string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome) || nome.Length > 100 ||
+            nome.Any(c => char.IsControl(c) || c is '\u061C' or '\u200E' or '\u200F' or
+                >= '\u2028' and <= '\u202E' or >= '\u2066' and <= '\u2069'))
+            return false;
+
+        // A name made only of formatting or unattached combining marks
+        // would become an apparently empty identifier in reports.
+        var remaining = nome.AsSpan();
+        var hasGraphicContent = false;
+        while (!remaining.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(remaining, out var rune, out var consumed) != OperationStatus.Done)
+                return false;
+            hasGraphicContent |= Rune.IsLetter(rune) || Rune.IsNumber(rune) ||
+                Rune.IsPunctuation(rune) || Rune.IsSymbol(rune);
+            remaining = remaining[consumed..];
+        }
+        return hasGraphicContent;
+    }
 
     internal static string Chave(string nome) => nome.Trim().Normalize();
 }
