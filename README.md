@@ -9,7 +9,7 @@ MVP em **C# / .NET 8** para estimar o consumo mensal por aparelho e comparar o c
 - Recebe um cenario JSON com tarifa informada pelo usuario, potencia em watts, horas por dia e dias de uso.
 - Calcula kWh = W / 1000 × horas/dia × dias para cada aparelho.
 - Calcula custo em reais com arredondamento monetario por aparelho e total como soma desses valores.
-- Valida dados negativos, dias fora de 1 a 31, horas acima de 24, nomes vazios e duplicados.
+- Valida dados negativos, dias fora de 1 a 31, horas acima de 24, nomes vazios, duplicados e com controles proibidos.
 - Gera relatorio JSON, sem banco de dados, contas, coleta de dados ou consulta a tarifas externas.
 
 ## Limites de entrada
@@ -55,7 +55,7 @@ flowchart TD
             files -->|"fornece cenários"| read
         end
         subgraph domain["CÁLCULO E PLANEJAMENTO"]
-            estimate("Estimativa de kWh e custo<br/>Program.cs")
+            estimate("Validação de nomes e estimativa de kWh e custo<br/>Program.cs")
             analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
         end
         subgraph outputs["SAÍDAS DA CLI"]
@@ -84,6 +84,14 @@ flowchart TD
 ```
 
 A [CLI](src/ConsumoEnergia/Program.cs) lê um cenário local (dois em `--compare`), valida a estrutura do JSON e usa o estimador para validar os valores e calcular kWh e custo. `--validate` executa essas verificações sem imprimir relatório; o processamento de entradas inválidas termina com código 2.
+
+Nomes de aparelhos e seletores de simulação/limite rejeitam caracteres de
+controle, controles bidirecionais e separadores Unicode U+2028/U+2029 antes
+de ajustar espaços; acentos, nomes válidos e caracteres de junção como ZWJ
+em emojis permanecem aceitos. Não há relatório parcial ao rejeitar o nome,
+inclusive no modo agregado. O diagnóstico não repete a entrada e o arquivo
+original permanece intacto. Esses controles reduzem confusão visual no
+consumidor de JSON, sem constituir anonimização ou filtro geral de texto.
 
 A [comparação](src/ConsumoEnergia/ComparadorCenarios.cs), a [análise do orçamento](src/ConsumoEnergia/AnaliseOrcamento.cs), a [simulação de horas](src/ConsumoEnergia/SimuladorHoras.cs) e o [limite de uso](src/ConsumoEnergia/LimiteUso.cs) usam a mesma base de cálculo. A simulação de tarifa compara estimativas com tarifas diferentes; nenhum modo altera os arquivos de entrada. Para detalhes dos módulos, consulte o [guia do código](docs/ENGENHARIA_REVERSA.md).
 

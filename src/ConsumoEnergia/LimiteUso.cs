@@ -12,7 +12,7 @@ public static class LimiteUso
         var atual = Estimador.Calcular(cenario);
         // Use the same budget bounds as the existing scenario report.
         AnaliseOrcamento.Analisar(atual, limiteMensal);
-        if (string.IsNullOrWhiteSpace(nome) || nome.Length > 100)
+        if (!IdentidadeAparelho.NomeValido(nome))
             throw new ArgumentException("Nome do aparelho invalido.");
         var chave = IdentidadeAparelho.Chave(nome);
         var entrada = cenario.Aparelhos.SingleOrDefault(a =>

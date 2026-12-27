@@ -48,6 +48,48 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
                         self.assertEqual(file.read_text(), payload)
 
+    def test_nomes_e_filtros_rejeitam_controles_sem_divulgar_entrada(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            name = "Carga fictícia 👩‍🔧"
+
+            def payload(value):
+                return json.dumps({"tarifaPorKwh": 1, "aparelhos": [
+                    {"nome": value, "watts": 100, "horasPorDia": 1, "dias": 1}
+                ]}, ensure_ascii=True)
+
+            valid = payload(name)
+            scenario.write_text(valid)
+            result = subprocess.run([*CLI, scenario], capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["aparelhos"][0]["nome"], name)
+
+            # Controls are checked before trimming; ZWJ in valid names remains allowed.
+            for control in ("\x1b", "\x7f", "\x85", "\t", "\u061c", "\u200f",
+                            "\u2028", "\u202e", "\u2066", "\u2069"):
+                source = payload(control + "PRIVATE_FIXTURE")
+                scenario.write_text(source)
+                for args in ([scenario], ["--validate", scenario],
+                             [scenario, "--somente-totais"]):
+                    with self.subTest(control=repr(control), mode=args[0]):
+                        result = subprocess.run([*CLI, *args], capture_output=True,
+                                                text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertIn("nome", result.stderr.lower())
+                        self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
+                        self.assertEqual(scenario.read_text(), source)
+
+                scenario.write_text(valid)
+                for args in (["--simulate", scenario, control + name, "2"],
+                             ["--budget-usage", scenario, control + name, "1"]):
+                    with self.subTest(control=repr(control), mode=args[0]):
+                        result = subprocess.run([*CLI, *args], capture_output=True,
+                                                text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertIn("Nome do aparelho invalido", result.stderr)
+                        self.assertNotIn(name, result.stderr)
+                        self.assertEqual(scenario.read_text(), valid)
+
     def test_rejeita_links_sem_ler_o_destino(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
