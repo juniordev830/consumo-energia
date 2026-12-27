@@ -17,7 +17,7 @@ public static class SimuladorHoras
         ArgumentNullException.ThrowIfNull(cenario);
         // Run the same range and duplicate-name validation as the existing estimator.
         Estimador.Calcular(cenario);
-        if (string.IsNullOrWhiteSpace(nomeAparelho) || nomeAparelho.Length > 100)
+        if (!IdentidadeAparelho.NomeValido(nomeAparelho))
             throw new ArgumentException("Nome do aparelho invalido.", nameof(nomeAparelho));
         if (horasPorDia < 0m || horasPorDia > 24m)
             throw new ArgumentOutOfRangeException(nameof(horasPorDia),

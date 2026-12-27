@@ -36,3 +36,5 @@ verificar horas, potência e tarifa ligeiramente acima do limite,
 inclusive com exponentes, e negativos que arredondariam para zero.
 Os valores exatos no limite são aceitos; a validação não altera o arquivo.
 O cálculo permanece em decimal e conserva o arredondamento por aparelho.
+
+Na CLI, valide também os nomes e seletores inválidos com controles de terminal, direção Unicode e separadores de linha/parágrafo. Os testes em `tests/test_comparacao_entrada.py` verificam diagnóstico discreto, ausência de relatório e preservação do cenário, bem como nomes válidos com caracteres de junção.

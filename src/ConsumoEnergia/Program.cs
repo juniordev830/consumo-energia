@@ -20,6 +20,13 @@ internal static class IdentidadeAparelho
 {
     internal static StringComparer Comparador { get; } = StringComparer.OrdinalIgnoreCase;
 
+    // Controles são rejeitados antes do Trim, inclusive os que parecem espaços.
+    // Caracteres de junção (ZWJ/ZWNJ) e acentos continuam permitidos.
+    internal static bool NomeValido(string? nome) =>
+        !string.IsNullOrWhiteSpace(nome) && nome.Length <= 100 &&
+        !nome.Any(c => char.IsControl(c) || c is '\u061C' or '\u200E' or '\u200F' or
+            >= '\u2028' and <= '\u202E' or >= '\u2066' and <= '\u2069');
+
     internal static string Chave(string nome) => nome.Trim().Normalize();
 }
 
@@ -39,7 +46,7 @@ public static class Estimador
         decimal custoTotal = 0;
         foreach (var aparelho in cenario.Aparelhos)
         {
-            if (aparelho is null || string.IsNullOrWhiteSpace(aparelho.Nome) || aparelho.Nome.Length > 100 ||
+            if (aparelho is null || !IdentidadeAparelho.NomeValido(aparelho.Nome) ||
                 aparelho.Watts <= 0 || aparelho.Watts > 1_000_000 ||
                 aparelho.HorasPorDia < 0 || aparelho.HorasPorDia > 24 ||
                 aparelho.Dias < 1 || aparelho.Dias > 31)
