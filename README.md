@@ -93,7 +93,10 @@ A [CLI](src/ConsumoEnergia/Program.cs) lê um cenário local (dois em `--compare
 Nomes de aparelhos e seletores de simulação/limite rejeitam caracteres de
 controle, controles bidirecionais e separadores Unicode U+2028/U+2029 antes
 de ajustar espaços; acentos, nomes válidos e caracteres de junção como ZWJ
-em emojis permanecem aceitos. Não há relatório parcial ao rejeitar o nome,
+em emojis permanecem aceitos. Cada nome exige pelo menos uma letra, número,
+símbolo ou sinal de pontuação: somente espaços, caracteres de formato ou
+marcas combinantes isoladas não formam um identificador. UTF-16 malformado
+também é recusado pela biblioteca. Não há relatório parcial ao rejeitar o nome,
 inclusive no modo agregado. O diagnóstico não repete a entrada e o arquivo
 original permanece intacto. Esses controles reduzem confusão visual no
 consumidor de JSON, sem constituir anonimização ou filtro geral de texto.
