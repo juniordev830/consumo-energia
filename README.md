@@ -8,7 +8,7 @@ MVP em **C# / .NET 8** para estimar o consumo mensal por aparelho e comparar o c
 
 - Recebe um cenario JSON com tarifa informada pelo usuario, potencia em watts, horas por dia e dias de uso.
 - Calcula kWh = W / 1000 × horas/dia × dias para cada aparelho.
-- Calcula custo em reais com arredondamento monetario por aparelho e total como soma desses valores.
+- Calcula custo em reais a partir dos valores decimais recebidos, com um único arredondamento monetário por aparelho e total como soma desses valores.
 - Valida dados negativos, dias fora de 1 a 31, horas acima de 24, nomes vazios, duplicados e com controles proibidos.
 - Gera relatorio JSON, sem banco de dados, contas, coleta de dados ou consulta a tarifas externas.
 
@@ -55,7 +55,9 @@ flowchart TD
             files -->|"fornece cenários"| read
         end
         subgraph domain["CÁLCULO E PLANEJAMENTO"]
-            estimate("Validação de nomes e estimativa de kWh e custo<br/>Program.cs")
+            estimate("Validação de nomes e estimativa de kWh<br/>Program.cs")
+            exact("Custo exato antes do centavo e minutos inteiros<br/>CalculoExato.cs")
+            estimate -->|"calcula e arredonda uma vez"| exact
             analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
         end
         subgraph package["PACOTE DE FONTES INTERNO"]
@@ -80,7 +82,7 @@ flowchart TD
     classDef green fill:#effbf4,stroke:#537b66,color:#17243b
     classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
     class files,read,allowlist,bundle blue
-    class estimate,analysis green
+    class estimate,exact,analysis green
     class quiet,report,error peach
     style entry fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
@@ -100,6 +102,13 @@ também é recusado pela biblioteca. Não há relatório parcial ao rejeitar o n
 inclusive no modo agregado. O diagnóstico não repete a entrada e o arquivo
 original permanece intacto. Esses controles reduzem confusão visual no
 consumidor de JSON, sem constituir anonimização ou filtro geral de texto.
+
+O [cálculo monetário](src/ConsumoEnergia/CalculoExato.cs) usa a representação
+inteira e a escala dos valores `decimal` já decodificados, calcula a fração
+do custo e arredonda diretamente para centavos (pontos médios afastados de
+zero). Não arredonda um valor intermediário de kWh para então obter o custo.
+Os kWh exibidos continuam limitados à precisão de `decimal`; nos casos
+extremos, recalcular a partir do kWh exibido pode produzir centavos diferentes.
 
 A [comparação](src/ConsumoEnergia/ComparadorCenarios.cs), a [análise do orçamento](src/ConsumoEnergia/AnaliseOrcamento.cs), a [simulação de horas](src/ConsumoEnergia/SimuladorHoras.cs) e o [limite de uso](src/ConsumoEnergia/LimiteUso.cs) usam a mesma base de cálculo. A simulação de tarifa compara estimativas com tarifas diferentes; nenhum modo altera os arquivos de entrada. Para detalhes dos módulos, consulte o [guia do código](docs/ENGENHARIA_REVERSA.md).
 
@@ -215,7 +224,10 @@ dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json "Lam
 dotnet run --project src/ConsumoEnergia -- --simulate examples/cenario.json "Lampada LED" 2:30
 ```
 
-O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas horas devem ficar entre **0 e 24**. Use ponto para horas decimais ou `H:MM` para horas e minutos (`2:30` equivale a `2.5`). Em `H:MM`, use dois dígitos para os minutos; o limite é `24:00`. Uma diferença negativa de custo indica redução estimada, não economia garantida na conta real. Os testes internos abrangem redução, simulação sem alteração, aparelho inexistente e horas inválidas.
+O nome do aparelho aceita diferenças entre maiúsculas e minúsculas; as novas horas devem ficar entre **0 e 24**. Use ponto para horas decimais ou `H:MM` para horas e minutos. Em `H:MM`, use dois dígitos para os minutos; o limite é `24:00`. Minutos inteiros que
+não formam uma fração decimal exata de hora (como `0:01`) permanecem exatos
+no cálculo; o campo `horasSimuladas` exibe a aproximação decimal. Tempos como
+`2:30` e `2.5` continuam equivalentes. Uma diferença negativa de custo indica redução estimada, não economia garantida na conta real. Os testes internos abrangem redução, simulação sem alteração, aparelho inexistente e horas inválidas.
 
 Para compartilhar apenas totais antes e depois e suas diferenças, acrescente
 `--somente-totais`. A saída tem a mesma estrutura agregada do comparador: não
@@ -234,7 +246,10 @@ Mantido por [João Junior](https://github.com/juniordev830).
 
 `--budget-usage` estima o maior tempo diário, em minutos inteiros, de
 um aparelho sem aumentar suas horas atuais e sem alterar o uso dos outros.
-O resultado usa a tarifa e os custos do próprio cenário.
+O resultado usa a tarifa e os custos do próprio cenário. O maior minuto
+admissível é encontrado sem antecipar arredondamentos de horas ou de centavos;
+o limite superior é a parte inteira dos minutos correspondentes às horas
+decimais originalmente informadas.
 
 ```bash
 dotnet run --project src/ConsumoEnergia -- --budget-usage examples/cenario.json "Ventilador" 10.00

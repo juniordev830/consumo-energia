@@ -9,6 +9,9 @@ orientação para ligar ou desligar equipamentos.
 
 - Não aumenta as horas atuais; o resultado é o maior número de minutos
   inteiros que cabe no orçamento, usando os mesmos centavos do estimador.
+  A parte inteira do tempo originalmente informado é calculada sem aproximar
+  primeiro a multiplicação das horas por 60; o custo para cada candidato a
+  limite mantém os minutos exatos até o arredondamento monetário.
 - Se os demais aparelhos já excedem o limite, devolve inviável com o
   custo restante. Se o orçamento cabe somente sem uso do aparelho,
   devolve zero minutos como solução possível.

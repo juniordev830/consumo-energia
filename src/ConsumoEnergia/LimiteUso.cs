@@ -27,12 +27,11 @@ public static class LimiteUso
             return new(item.Nome, limiteMensal, atual.CustoTotal, outros, false, null, null);
 
         decimal Estimar(int minutos) => outros + Estimador.Calcular(
-            new Cenario(cenario.TarifaPorKwh, [entrada with { HorasPorDia = minutos / 60m }])).CustoTotal;
+            new Cenario(cenario.TarifaPorKwh, [entrada with { HorasPorDia = minutos / 60m }]),
+            (chave, minutos)).CustoTotal;
 
         // Cost is nondecreasing in minutes, including cent-rounding plateaus.
-        int fim = (int)decimal.Floor(entrada.HorasPorDia * 60m);
-        if (fim > 0 && fim / 60m > entrada.HorasPorDia)
-            fim--;
+        int fim = CalculoExato.MinutosCompletos(entrada.HorasPorDia);
         int inicio = 0;
         while (inicio < fim)
         {

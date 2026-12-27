@@ -230,6 +230,59 @@ class ComparacaoEntradaTest(unittest.TestCase):
                         self.assertNotIn("Carga ficticia", result.stderr)
                     self.assertEqual(scenario.read_text(), source)
 
+    def test_centavos_arredondados_uma_vez_e_minutos_exatos(self):
+        # All values are synthetic. A half-cent must not shift when an exact
+        # number of minutes is first represented as a repeating decimal hour.
+        from decimal import Decimal
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenário.json")
+
+            def run(source, *args):
+                scenario.write_text(source, encoding="utf-8")
+                result = subprocess.run([*CLI, *args], capture_output=True,
+                                        text=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(scenario.read_text(encoding="utf-8"), source)
+                return json.loads(result.stdout, parse_float=Decimal)
+
+            base = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"Carga ficticia","watts":@W@,"horasPorDia":@H@,"dias":@D@}]}'
+            def payload(watts, hours, days):
+                return base.replace("@W@", watts).replace("@H@", hours).replace("@D@", days)
+
+            for watts, expected in (("0.4999999999999999999999999999", "0"),
+                                    ("0.5", "0.01"),
+                                    ("0.5000000000000000000000000001", "0.01")):
+                source = payload(watts, "10", "1")
+                with self.subTest(watts=watts):
+                    result = run(source, scenario)
+                    self.assertEqual(result["custoTotal"], Decimal(expected))
+                    self.assertEqual(result["aparelhos"][0]["custo"], Decimal(expected))
+            for watts, days, minutes, expected_kwh, expected_cost in (
+                ("20", "15", "0:01", "0.005", "0.01"),
+                ("50", "18", "0:01", "0.015", "0.02"),
+                ("50", "30", "0:01", "0.025", "0.03"),
+                ("100", "1", "1:30", "0.15", "0.15"),
+            ):
+                source = payload(watts, "2", days)
+                with self.subTest(watts=watts, days=days, minutes=minutes):
+                    report = run(source, "--simulate", scenario, "Carga ficticia", minutes)["comparacao"]
+                    self.assertEqual(report["novo"]["totalKwh"], Decimal(expected_kwh))
+                    self.assertEqual(report["novo"]["custoTotal"], Decimal(expected_cost))
+                    totals = run(source, "--simulate", scenario, "Carga ficticia", minutes, "--somente-totais")
+                    self.assertEqual(totals["novo"], {"totalKwh": Decimal(expected_kwh), "custoTotal": Decimal(expected_cost)})
+
+            source = payload("20", "1", "15").replace("]}", ',{"nome":"Outra carga ficticia","watts":10,"horasPorDia":1,"dias":1}]}')
+            result = run(source, "--budget-usage", scenario, "Carga ficticia", "0.01")
+            self.assertTrue(result["viavel"])
+            self.assertEqual(result["minutosDiariosMaximos"], 0)
+            self.assertEqual(result["custoComAjuste"], Decimal("0.01"))
+
+            # A decimal hour strictly below one minute must not allow an
+            # increase to a whole minute due to multiplication rounding.
+            source = payload("20", "0.0166666666666666666666666666", "15")
+            result = run(source, "--budget-usage", scenario, "Carga ficticia", "1")
+            self.assertEqual(result["minutosDiariosMaximos"], 0)
+
     def test_orcamento_somente_totais_omite_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")
