@@ -1,6 +1,8 @@
 """Verify two archives and execute a clean, offline .NET consumer."""
 import hashlib
 import json
+import os
+from unittest.mock import patch
 from pathlib import Path
 import subprocess
 import sys
@@ -8,10 +10,75 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
+import package_candidate
 from package_candidate import FILES, build
 
 
 class CandidateTest(unittest.TestCase):
+    def test_refuse_linked_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "private-fixture"
+            original.write_bytes(b"fictional private source")
+            linked = root / "README.md"
+            os.link(original, linked)
+            output = root / "out.zip"
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("README.md",)):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(original.read_bytes(), b"fictional private source")
+
+    def test_refuse_changed_source(self):
+        for operation in ("append", "replace", "grow"):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / "README.md"
+                source.write_bytes(b"x" * (2 * 1024 * 1024) if operation == "grow" else b"fictional source")
+                initial = source.stat()
+                output = root / "out.zip"
+                actual_fstat = os.fstat
+                changed = False
+
+                def mutate(fd):
+                    nonlocal changed
+                    info = actual_fstat(fd)
+                    if not changed and os.path.samestat(initial, info):
+                        changed = True
+                        if operation in ("append", "grow"):
+                            with source.open("ab") as stream:
+                                stream.write(b" changed")
+                        else:
+                            replacement = root / "replacement"
+                            replacement.write_bytes(b"new fictional source")
+                            replacement.replace(source)
+                    return info
+
+                with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("README.md",)), patch.object(os, "fstat", side_effect=mutate):
+                    with self.assertRaises(ValueError):
+                        build(output)
+                self.assertTrue(changed)
+                self.assertFalse(output.exists())
+
+    def test_source_size_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "README.md"
+            limit = 2 * 1024 * 1024
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("README.md",)):
+                for size in (limit - 1, limit, limit + 1):
+                    with self.subTest(size=size):
+                        source.write_bytes(b"x" * size)
+                        output = root / f"{size}.zip"
+                        if size > limit:
+                            with self.assertRaises(ValueError):
+                                build(output)
+                            self.assertFalse(output.exists())
+                        else:
+                            build(output)
+                            with ZipFile(output) as archive:
+                                self.assertEqual(len(archive.read("README.md")), size)
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
