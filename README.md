@@ -58,6 +58,11 @@ flowchart TD
             estimate("Validação de nomes e estimativa de kWh e custo<br/>Program.cs")
             analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
         end
+        subgraph package["PACOTE DE FONTES INTERNO"]
+            allowlist("Fontes autorizadas<br/>scripts/package_candidate.py")
+            bundle("ZIP e manifesto SHA-256")
+            allowlist -->|"confere identidade e limita leitura"| bundle
+        end
         subgraph outputs["SAÍDAS DA CLI"]
             quiet("Validação bem-sucedida<br/>código 0, sem relatório")
             report("Resultado<br/>relatório JSON detalhado ou agregado<br/>inclusive cenário único")
@@ -74,7 +79,7 @@ flowchart TD
     classDef blue fill:#f0f4ff,stroke:#5975a2,color:#17243b
     classDef green fill:#effbf4,stroke:#537b66,color:#17243b
     classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
-    class files,read blue
+    class files,read,allowlist,bundle blue
     class estimate,analysis green
     class quiet,report,error peach
     style entry fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
@@ -264,5 +269,10 @@ Informe de 0 a 1000 R$/kWh, com ponto decimal. O programa não busca tarifas
 nem calcula o valor real de uma conta de energia.
 
 ## Candidato interno versionado
+
+Antes de gerar o ZIP, a ferramenta recusa fontes com múltiplos links físicos,
+links simbólicos, mudanças detectáveis durante a leitura e membros acima de
+2 MiB, inclusive se crescerem durante a coleta. A proteção não constitui
+um snapshot atômico: mantenha o checkout e o destino confiáveis.
 
 Consulte o [guia do candidato 0.1.1](docs/CANDIDATO.md) para construir o ZIP de fontes, validar a CLI extraída, medir desempenho e reverter. Diagnósticos não reproduzem nomes duplicados, chaves privadas nem caminhos de falhas de acesso. A licença autoral permanece pendente; não é distribuição comercial autorizada.

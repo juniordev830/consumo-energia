@@ -32,3 +32,12 @@ os arquivos e revise antes de compartilhar.
 
 O cálculo usa a tarifa informada e não valida a conta real, tributos,
 bandeiras, demanda contratada ou medições da distribuidora.
+
+A coleta exige arquivos regulares sem links simbólicos ou múltiplos links
+físicos; valida identidade/metadados do caminho e do descritor antes e
+depois da leitura. Cada membro pode ter até 2 MiB, tanto no tamanho inicial
+quanto nos bytes lidos. Alterações detectadas interrompem a criação do ZIP.
+Use checkout e destino confiáveis: não é um snapshot atômico. Os testes do
+pacote exercitam links físicos, troca/crescimento durante a coleta e os limites
+de tamanho com fontes fictícias. A validação foi executada em Linux; não
+representa garantia de comportamento em outros sistemas.
