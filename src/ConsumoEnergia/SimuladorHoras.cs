@@ -13,10 +13,23 @@ public sealed record SimulacaoHoras(
 public static class SimuladorHoras
 {
     public static SimulacaoHoras Simular(Cenario cenario, string nomeAparelho, decimal horasPorDia)
+        => Simular(cenario, nomeAparelho, horasPorDia, null);
+
+    internal static SimulacaoHoras SimularMinutos(Cenario cenario, string nomeAparelho, int minutos)
+    {
+        if (minutos is < 0 or > 1440)
+            throw new ArgumentException("Minutos diarios devem estar entre zero e 1440.");
+        // A fraction of an hour terminates in decimal exactly when minutes
+        // are divisible by 3. Preserve the identical decimal-hour output in
+        // that case; otherwise use the explicit minute count for calculation.
+        return Simular(cenario, nomeAparelho, minutos / 60m, minutos % 3 == 0 ? null : minutos);
+    }
+
+    private static SimulacaoHoras Simular(Cenario cenario, string nomeAparelho, decimal horasPorDia, int? minutosExatos)
     {
         ArgumentNullException.ThrowIfNull(cenario);
         // Run the same range and duplicate-name validation as the existing estimator.
-        Estimador.Calcular(cenario);
+        var anterior = Estimador.Calcular(cenario);
         if (!IdentidadeAparelho.NomeValido(nomeAparelho))
             throw new ArgumentException("Nome do aparelho invalido.", nameof(nomeAparelho));
         if (horasPorDia < 0m || horasPorDia > 24m)
@@ -35,6 +48,7 @@ public static class SimuladorHoras
                 : a).ToList());
         return new SimulacaoHoras(
             appliance.Nome.Trim(), appliance.HorasPorDia, horasPorDia,
-            ComparadorCenarios.Comparar(cenario, updated));
+            ComparadorCenarios.CompararRelatorios(anterior,
+                Estimador.Calcular(updated, minutosExatos is int minutos ? (nome, minutos) : null)));
     }
 }

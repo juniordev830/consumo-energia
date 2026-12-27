@@ -51,7 +51,10 @@ internal static class IdentidadeAparelho
 
 public static class Estimador
 {
-    public static Relatorio Calcular(Cenario cenario)
+    public static Relatorio Calcular(Cenario cenario) => Calcular(cenario, null);
+
+    // Explicit whole minutes are used only for the selected simulated appliance.
+    internal static Relatorio Calcular(Cenario cenario, (string Chave, int Minutos)? tempoExato)
     {
         ArgumentNullException.ThrowIfNull(cenario);
         if (cenario.TarifaPorKwh < 0 || cenario.TarifaPorKwh > 1000)
@@ -71,11 +74,18 @@ public static class Estimador
                 aparelho.Dias < 1 || aparelho.Dias > 31)
                 throw new ArgumentException("Aparelho com nome, potencia, horas ou dias invalidos.");
             var nome = aparelho.Nome.Trim();
-            if (!nomes.Add(IdentidadeAparelho.Chave(nome)))
+            var chave = IdentidadeAparelho.Chave(nome);
+            if (!nomes.Add(chave))
                 throw new ArgumentException("Nome de aparelho repetido.");
 
-            var kwh = aparelho.Watts / 1000m * aparelho.HorasPorDia * aparelho.Dias;
-            var custo = decimal.Round(kwh * cenario.TarifaPorKwh, 2, MidpointRounding.AwayFromZero);
+            var minutos = tempoExato is { } exato &&
+                IdentidadeAparelho.Comparador.Equals(chave, exato.Chave)
+                ? (int?)exato.Minutos : null;
+            var tempo = minutos.HasValue ? minutos.Value : aparelho.HorasPorDia;
+            var divisor = minutos.HasValue ? 60_000 : 1000;
+            var kwh = minutos.HasValue ? aparelho.Watts * tempo * aparelho.Dias / divisor :
+                aparelho.Watts / 1000m * tempo * aparelho.Dias;
+            var custo = CalculoExato.Custo(aparelho.Watts, tempo, aparelho.Dias, cenario.TarifaPorKwh, divisor);
             linhas.Add(new ConsumoAparelho(nome, kwh, custo));
             totalKwh += kwh;
             custoTotal += custo;
@@ -166,9 +176,11 @@ public static class Program
             var hoursTotalsOnly = args.Length == 5 && args[4] == "--somente-totais";
             if ((args.Length == 4 || hoursTotalsOnly) && args[0] == "--simulate")
             {
-                var hours = ReadSimulationHours(args[3]);
+                var hours = ReadSimulationHours(args[3], out var minutos);
                 var scenario = ReadScenario(args[1], options);
-                var simulation = SimuladorHoras.Simular(scenario, args[2], hours);
+                var simulation = minutos is int wholeMinutes
+                    ? SimuladorHoras.SimularMinutos(scenario, args[2], wholeMinutes)
+                    : SimuladorHoras.Simular(scenario, args[2], hours);
                 Console.WriteLine(JsonSerializer.Serialize(
                     hoursTotalsOnly ? OnlyTotals(simulation.Comparacao) : simulation, outputOptions));
                 return 0;
@@ -445,8 +457,11 @@ public static class Program
         return tariff;
     }
 
-    private static decimal ReadSimulationHours(string input)
+    private static decimal ReadSimulationHours(string input) => ReadSimulationHours(input, out _);
+
+    private static decimal ReadSimulationHours(string input, out int? minutosExatos)
     {
+        minutosExatos = null;
         var separator = input.IndexOf(':');
         if (separator >= 0)
         {
@@ -457,7 +472,8 @@ public static class Program
                     CultureInfo.InvariantCulture, out var minutes) ||
                 minutes >= 60 || wholeHours > 24 || (wholeHours == 24 && minutes != 0))
                 throw new ArgumentException("Use H:MM entre 0:00 e 24:00, com minutos de 00 a 59.");
-            return wholeHours + minutes / 60m;
+            minutosExatos = wholeHours * 60 + minutes;
+            return minutosExatos.Value / 60m;
         }
 
         if (!decimal.TryParse(input, NumberStyles.AllowDecimalPoint,

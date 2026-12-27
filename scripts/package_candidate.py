@@ -17,6 +17,7 @@ FILES = (
     "src/ConsumoEnergia/ConsumoEnergia.csproj", "src/ConsumoEnergia/Program.cs",
     "src/ConsumoEnergia/LimiteUso.cs", "src/ConsumoEnergia/ComparadorCenarios.cs",
     "src/ConsumoEnergia/SimuladorHoras.cs", "src/ConsumoEnergia/AnaliseOrcamento.cs",
+    "src/ConsumoEnergia/CalculoExato.cs",
 )
 
 

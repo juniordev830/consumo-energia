@@ -6,7 +6,7 @@ CLI .NET 8 de estimativa de kWh e custo baseado na tarifa e no uso informados pe
 
 ## Arquivos relacionados
 
-`src/ConsumoEnergia/Program.cs`, `SimuladorHoras.cs`, `ComparadorCenarios.cs`, `AnaliseOrcamento.cs`.
+`src/ConsumoEnergia/Program.cs`, `CalculoExato.cs`, `SimuladorHoras.cs`, `ComparadorCenarios.cs`, `LimiteUso.cs`, `AnaliseOrcamento.cs`.
 
 ## Procedimento de validação
 
@@ -35,6 +35,18 @@ A regressão em `tests/test_comparacao_entrada.py` usa a CLI real para
 verificar horas, potência e tarifa ligeiramente acima do limite,
 inclusive com exponentes, e negativos que arredondariam para zero.
 Os valores exatos no limite são aceitos; a validação não altera o arquivo.
-O cálculo permanece em decimal e conserva o arredondamento por aparelho.
+Os valores de entrada continuam em decimal; a conversão para centavos
+usa inteiros e uma única decisão de arredondamento por aparelho, com pontos
+médios afastados de zero.
+
+### Precisão monetária e minutos inteiros
+
+As regressões usam dados fictícios e comparam os números JSON com
+`Decimal` do Python. Verificam custos imediatamente abaixo, no e acima do
+meio centavo, horários de um minuto com kWh exato, equivalência de horários
+decimais representáveis, totais agregados e o maior número de minutos
+quando o saldo restante é zero. A suíte também exige que o cenário não
+seja alterado. Execute `tests/test_comparacao_entrada.py` na fonte e no
+pacote extraído (via `scripts/test_candidate.py`).
 
 Na CLI, valide também os nomes e seletores inválidos com controles de terminal, direção Unicode e separadores de linha/parágrafo. Os testes em `tests/test_comparacao_entrada.py` verificam diagnóstico discreto, ausência de relatório e preservação do cenário, bem como nomes válidos com caracteres de junção. Nomes ou seletores compostos somente de espaços, marcas combinantes ou caracteres de formato são recusados sem saída parcial. Acentos, escrita RTL, símbolos e emojis com conteúdo gráfico continuam válidos.
