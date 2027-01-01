@@ -94,6 +94,53 @@ def main(cli):
             assert invalid.returncode == 2 and not invalid.stdout, options
         assert scenario.read_bytes() == original
 
+        # Simular dias de uso mantém a tarifa, horas e demais aparelhos.
+        simulated_days = run("--simulate-days", scenario, " carga a ", "31")
+        assert simulated_days.returncode == 0, simulated_days.stderr
+        result_days = json.loads(simulated_days.stdout)
+        assert result_days["diasOriginais"] == 1 and result_days["diasSimulados"] == 31
+        revised = {**initial, "aparelhos": [
+            {**initial["aparelhos"][0], "dias": 31}, initial["aparelhos"][1]
+        ]}
+        alternative.write_text(json.dumps(revised), encoding="utf-8")
+        assert result_days["comparacao"] == json.loads(run("--compare", scenario, alternative).stdout)
+        assert result_days["comparacao"]["diferencaTotalKwh"] == 1.5
+        assert json.loads(run("--simulate-days", scenario, "Carga A", "31", "--somente-totais").stdout) == totals(result_days["comparacao"])
+        assert json.loads(run("--simulate-days", scenario, "Carga A", "1").stdout)["comparacao"]["diferencaTotalCusto"] == 0
+        for invalid_days in ["0", "32", "-1", "1.5", "1e1", " 2", "999999999999"]:
+            invalid = run("--simulate-days", scenario, "Carga A", invalid_days)
+            assert invalid.returncode == 2 and not invalid.stdout, invalid_days
+        invalid = run("--simulate-days", scenario, "Ausente", "1", "--somente-totais")
+        assert invalid.returncode == 2 and not invalid.stdout
+        invalid = run("--simulate-days", damaged, "Carga A", "1")
+        assert invalid.returncode == 2 and not invalid.stdout
+        assert scenario.read_bytes() == original
+
+        # Compare a common hypothetical number of usage days for every appliance.
+        period = run("--simulate-all-days", scenario, "31")
+        assert period.returncode == 0, period.stderr
+        period_report = json.loads(period.stdout)
+        alternative.write_text(json.dumps({**initial, "aparelhos": [
+            {**item, "dias": 31} for item in initial["aparelhos"]
+        ]}), encoding="utf-8")
+        assert period_report == json.loads(run("--compare", scenario, alternative).stdout)
+        assert period_report["novo"]["totalKwh"] == 3.1
+        private_period = run("--simulate-all-days", scenario, "31", "--somente-totais")
+        assert private_period.returncode == 0, private_period.stderr
+        assert json.loads(private_period.stdout) == totals(period_report)
+        assert "Carga A" not in private_period.stdout
+        unchanged = run("--simulate-all-days", scenario, "1", "--somente-alterados")
+        assert unchanged.returncode == 0, unchanged.stderr
+        assert json.loads(unchanged.stdout)["porAparelho"] == []
+        for invalid_days in ["0", "32", "-1", "1.5", "1e1", " 2", "999999999999"]:
+            invalid = run("--simulate-all-days", scenario, invalid_days)
+            assert invalid.returncode == 2 and not invalid.stdout, invalid_days
+        invalid = run("--simulate-all-days", damaged, "1", "--somente-totais")
+        assert invalid.returncode == 2 and not invalid.stdout
+        invalid = run("--simulate-all-days", scenario, "1", "--somente-totais", "--somente-alterados")
+        assert invalid.returncode == 2 and not invalid.stdout
+        assert scenario.read_bytes() == original
+
         for tariff, expected in [("0", 0), ("0.10", 0.02), ("1000", 100), ("01000.000", 100), ("999.999999999999999999999999999999", 100)]:
             command = run("--simulate-tariff", scenario, tariff)
             assert command.returncode == 0, (tariff, command.stderr)

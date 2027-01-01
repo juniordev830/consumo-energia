@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import os
 import stat
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
@@ -16,7 +17,7 @@ FILES = (
     "examples/cenario.json", "examples/cenario-economico.json",
     "src/ConsumoEnergia/ConsumoEnergia.csproj", "src/ConsumoEnergia/Program.cs",
     "src/ConsumoEnergia/LimiteUso.cs", "src/ConsumoEnergia/ComparadorCenarios.cs",
-    "src/ConsumoEnergia/SimuladorHoras.cs", "src/ConsumoEnergia/AnaliseOrcamento.cs",
+    "src/ConsumoEnergia/SimuladorHoras.cs", "src/ConsumoEnergia/SimuladorDias.cs", "src/ConsumoEnergia/AnaliseOrcamento.cs",
     "src/ConsumoEnergia/CalculoExato.cs",
 )
 
@@ -65,22 +66,59 @@ def read_source(source):
         return data
 
 
+def source_identity(source):
+    info = source.lstat()
+    if (source.resolve() != source or not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1):
+        raise ValueError("arquivo permitido precisa ser regular e sem vinculos")
+    return fingerprint(info), info.st_mode
+
+
+def verify_sources(identities):
+    for source, expected in identities.items():
+        if source_identity(source) != expected:
+            raise ValueError("conjunto de fontes alterado durante a montagem")
+
+
 def build(destination):
+    destination = Path(destination)
     entries = {}
+    identities = {ROOT / name: source_identity(ROOT / name) for name in FILES}
     for name in FILES:
         source = ROOT / name
         entries[name] = read_source(source)
+        if source_identity(source) != identities[source]:
+            raise ValueError("conjunto de fontes alterado durante a montagem")
+    verify_sources(identities)
     entries["MANIFEST.json"] = (json.dumps({
         "version": "0.1.1", "status": "internal-source-candidate",
         "sha256": {name: sha256(data).hexdigest() for name, data in entries.items()},
     }, sort_keys=True, indent=2) + "\n").encode()
-    with ZipFile(destination, "x") as archive:
-        for name, data in sorted(entries.items()):
-            info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, data)
-    return sha256(destination.read_bytes()).hexdigest()
+    # Staging is private and on the destination filesystem. A hard link
+    # publishes only a complete validated archive and cannot replace a file.
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".candidate-",
+                                     suffix=".zip", delete=False) as staged:
+        path = Path(staged.name)
+        try:
+            with ZipFile(staged, "w") as archive:
+                for name, data in sorted(entries.items()):
+                    info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                    info.create_system = 3
+                    info.external_attr = 0o100644 << 16
+                    archive.writestr(info, data)
+            staged.flush()
+            os.fsync(staged.fileno())
+            staged.close()
+            with ZipFile(path) as archive:
+                if archive.namelist() != sorted(entries) or archive.testzip() is not None:
+                    raise ValueError("pacote temporario invalido")
+            digest = sha256(path.read_bytes()).hexdigest()
+            verify_sources(identities)
+            os.link(path, destination)
+            return digest
+        finally:
+            staged.close()
+            path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

@@ -79,6 +79,84 @@ class CandidateTest(unittest.TestCase):
                             with ZipFile(output) as archive:
                                 self.assertEqual(len(archive.read("README.md")), size)
 
+    def test_interrupted_zip_does_not_publish_partial(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "out.zip"
+            actual_write = ZipFile.writestr
+
+            def fail_after_write(archive, *args, **kwargs):
+                actual_write(archive, *args, **kwargs)
+                raise OSError("synthetic interruption")
+
+            with patch.object(ZipFile, "writestr", new=fail_after_write):
+                with self.assertRaises(OSError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_already_read_source_changed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "first", root / "second"
+            first.write_bytes(b"before")
+            second.write_bytes(b"later")
+            output = root / "out.zip"
+            actual_read = package_candidate.read_source
+
+            def mutate(path):
+                data = actual_read(path)
+                if path == second:
+                    first.write_bytes(b"updated")
+                return data
+
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("first", "second")), patch.object(package_candidate, "read_source", side_effect=mutate):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+
+    def test_mutation_during_zip_staging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.write_bytes(b"before")
+            output = root / "out.zip"
+            actual_write = ZipFile.writestr
+
+            def mutate(archive, *args, **kwargs):
+                actual_write(archive, *args, **kwargs)
+                source.write_bytes(b"updated")
+
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("source",)), patch.object(ZipFile, "writestr", new=mutate):
+                with self.assertRaises(ValueError):
+                    build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual(list(root.iterdir()), [source])
+
+    def test_package_reproducibility(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            a, b = root / "a.zip", root / "b.zip"
+            digest = build(a)
+            self.assertEqual(build(b), digest)
+            self.assertEqual(a.read_bytes(), b.read_bytes())
+            prior = a.read_bytes()
+            with self.assertRaises(FileExistsError):
+                build(a)
+            self.assertEqual(a.read_bytes(), prior)
+            self.assertEqual(set(root.iterdir()), {a, b})
+            with ZipFile(a) as archive:
+                self.assertIsNone(archive.testzip())
+                manifest = json.loads(archive.read("MANIFEST.json"))
+                self.assertEqual(archive.namelist(), sorted(set(FILES) | {"MANIFEST.json"}))
+                self.assertEqual(set(manifest["sha256"]), set(FILES))
+                for name, checksum in manifest["sha256"].items():
+                    self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), checksum)
+                archive.extractall(root / "clean")
+            with patch.object(package_candidate, "ROOT", root / "clean"):
+                self.assertEqual(build(root / "c.zip"), digest)
+            self.assertEqual(a.read_bytes(), (root / "c.zip").read_bytes())
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -122,6 +200,8 @@ class CandidateTest(unittest.TestCase):
             self.assertNotIn("maioresCustos", result)
             result = json.loads(run("--simulate-tariff", fixture, "2"))
             self.assertEqual(result["diferencaTotalCusto"], 15)
+            period = json.loads(run("--simulate-all-days", fixture, "28", "--somente-totais"))
+            self.assertEqual(period["novo"]["totalKwh"], 14)
             self.assertEqual(fixture.read_bytes(), before)
             # Execute the same CLI regressions on the extracted application.
             tests = Path(__file__).resolve().parents[1] / "tests"
@@ -132,4 +212,9 @@ class CandidateTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if "--package-only" in sys.argv:
+        sys.argv.remove("--package-only")
+        suite = unittest.defaultTestLoader.loadTestsFromTestCase(CandidateTest)
+        package_tests = unittest.TestSuite(test for test in suite if test._testMethodName != "test_candidate")
+        sys.exit(not unittest.TextTestRunner(verbosity=2).run(package_tests).wasSuccessful())
     unittest.main()
