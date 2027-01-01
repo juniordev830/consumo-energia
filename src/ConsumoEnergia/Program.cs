@@ -173,6 +173,31 @@ public static class Program
                     LimiteUso.Calcular(scenario, args[2], limit), outputOptions));
                 return 0;
             }
+            if ((args.Length == 3 || onlyChanged || comparisonTotalsOnly) && args[0] == "--simulate-all-days")
+            {
+                var dias = ReadSimulationDays(args[2]);
+                var comparison = SimuladorDias.SimularTodos(ReadScenario(args[1], options), dias);
+                Console.WriteLine(JsonSerializer.Serialize(
+                    comparisonTotalsOnly ? OnlyTotals(comparison) : onlyChanged ? OnlyChanged(comparison) : comparison, outputOptions));
+                return 0;
+            }
+            if (args.Length == 4 && args[0] == "--days-series")
+            {
+                var inicio = ReadSimulationDays(args[2]);
+                var fim = ReadSimulationDays(args[3]);
+                var serie = SimuladorDias.Serie(ReadScenario(args[1], options), inicio, fim);
+                Console.WriteLine(JsonSerializer.Serialize(serie, outputOptions));
+                return 0;
+            }
+            var daysTotalsOnly = args.Length == 5 && args[4] == "--somente-totais";
+            if ((args.Length == 4 || daysTotalsOnly) && args[0] == "--simulate-days")
+            {
+                var dias = ReadSimulationDays(args[3]);
+                var simulation = SimuladorDias.Simular(ReadScenario(args[1], options), args[2], dias);
+                Console.WriteLine(JsonSerializer.Serialize(
+                    daysTotalsOnly ? OnlyTotals(simulation.Comparacao) : simulation, outputOptions));
+                return 0;
+            }
             var hoursTotalsOnly = args.Length == 5 && args[4] == "--somente-totais";
             if ((args.Length == 4 || hoursTotalsOnly) && args[0] == "--simulate")
             {
@@ -186,13 +211,22 @@ public static class Program
                 return 0;
             }
             throw new ArgumentException(
-                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json [--somente-totais] | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados|--somente-totais] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM [--somente-totais] | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
+                "Uso: dotnet run --project src/ConsumoEnergia -- CENARIO.json [--somente-totais] | --validate CENARIO.json | --compare ANTES.json DEPOIS.json [--somente-alterados|--somente-totais] | --simulate-tariff CENARIO.json TARIFA_POR_KWH [--somente-alterados|--somente-totais] | --budget CENARIO.json LIMITE_REAIS [--somente-totais] | --simulate CENARIO.json APARELHO HORAS_DECIMAIS_OU_H:MM [--somente-totais] | --simulate-days CENARIO.json APARELHO DIAS [--somente-totais] | --simulate-all-days CENARIO.json DIAS [--somente-alterados|--somente-totais] | --days-series CENARIO.json INICIO FIM | --budget-usage CENARIO.json APARELHO LIMITE_REAIS");
         }
         catch (Exception error) when (error is ArgumentException or IOException or JsonException or OverflowException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine("Erro: " + SafeDiagnostic(error));
             return 2;
         }
+    }
+
+    private static int ReadSimulationDays(string value)
+    {
+        if (value.Length == 0 || value.Any(c => c is < '0' or > '9') ||
+            !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var days) ||
+            days is < 1 or > 31)
+            throw new ArgumentException("Dias simulados devem estar entre 1 e 31.");
+        return days;
     }
 
     // Single-scenario and comparison projections share exactly the same fields.
@@ -275,6 +309,26 @@ public static class Program
         catch (ArgumentException)
         {
             throw new ArgumentException("Caminho deve apontar para um arquivo JSON existente.");
+        }
+
+        // GetFullPath removes ".." lexically, which can hide a missing,
+        // non-directory or linked prefix. Inspect those original components
+        // before relying on the canonical path.
+        var root = Path.GetPathRoot(path) ?? "";
+        var parts = path[root.Length..].Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Contains(".."))
+        {
+            var prefix = Path.GetFullPath(root.Length == 0 ? "." : root);
+            foreach (var part in parts.SkipLast(1))
+            {
+                prefix = Path.GetFullPath(Path.Combine(prefix, part));
+                var prefixAttributes = File.GetAttributes(prefix);
+                RejectLink(prefixAttributes);
+                if ((prefixAttributes & FileAttributes.Directory) == 0)
+                    throw new ArgumentException("Componente intermediario deve ser um diretorio existente.");
+            }
         }
 
         var ancestors = new Stack<DirectoryInfo>();

@@ -12,6 +12,51 @@ sys.argv[1:] = []
 
 
 class ComparacaoEntradaTest(unittest.TestCase):
+    def test_serie_dias_concilia_estimativas_sem_identificadores(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            source = json.dumps({"tarifaPorKwh": 0.55, "aparelhos": [
+                {"nome": "Carga ficticia A", "watts": 10, "horasPorDia": 1, "dias": 2},
+                {"nome": "Carga ficticia B", "watts": 10, "horasPorDia": 1, "dias": 3},
+            ]})
+            scenario.write_text(source)
+            def run(*args):
+                return subprocess.run([*CLI, *args], capture_output=True, text=True, timeout=20)
+            result = run("--days-series", scenario, "1", "4")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rows = json.loads(result.stdout)
+            self.assertEqual([r["dias"] for r in rows], [1, 2, 3, 4])
+            for row in rows:
+                single = run("--simulate-all-days", scenario, str(row["dias"]), "--somente-totais")
+                self.assertEqual(single.returncode, 0, single.stderr)
+                self.assertEqual(set(row), {"dias", "totalKwh", "custoTotal"})
+                self.assertEqual({k: v for k, v in row.items() if k != "dias"},
+                                 json.loads(single.stdout)["novo"])
+            self.assertEqual(rows[0]["custoTotal"], 0.02)
+            self.assertEqual(rows[1]["custoTotal"], 0.02)
+            self.assertEqual(scenario.read_text(), source)
+
+    def test_serie_dias_limites_e_validacao_integral(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory, "cenario.json")
+            source = '{"tarifaPorKwh":0,"aparelhos":[{"nome":"Ficticio","watts":100,"horasPorDia":0,"dias":31}]}'
+            scenario.write_text(source)
+            def run(*args):
+                return subprocess.run([*CLI, "--days-series", scenario, *args],
+                                      capture_output=True, text=True, timeout=20)
+            valid = run("31", "31")
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertEqual(json.loads(valid.stdout), [{"dias":31,"totalKwh":0,"custoTotal":0}])
+            for args in [("0","1"), ("1","32"), ("2","1"), ("1.0","2"), ("+1","2"), ("1","2","--somente-totais")]:
+                with self.subTest(args=args):
+                    invalid = run(*args)
+                    self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertEqual(scenario.read_text(), source)
+            scenario.write_text(source.replace('"dias":31', '"dias":32'))
+            invalid = run("1", "2")
+            self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertIn("dias invalidos", invalid.stderr)
+
     def test_validar_nao_emite_relatorio_nem_altera_cenario(self):
         with tempfile.TemporaryDirectory() as directory:
             scenario = Path(directory, "cenario.json")
@@ -165,6 +210,37 @@ class ComparacaoEntradaTest(unittest.TestCase):
             ordinary = subprocess.run([*CLI, "--validate", scenario],
                                       capture_output=True, text=True, timeout=20)
             self.assertEqual((ordinary.returncode, ordinary.stdout, ordinary.stderr), (0, "", ""))
+
+    def test_parent_navigation_checks_original_components(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            scenario = root / "cenario.json"
+            source = '{"tarifaPorKwh":1,"aparelhos":[{"nome":"PRIVATE_FIXTURE","watts":100,"horasPorDia":1,"dias":1}]}'
+            scenario.write_text(source)
+            (root / "ordinary-file").write_text("fixture")
+            (root / "ordinary-directory").mkdir()
+            (root / "other").mkdir()
+            invalid_parts = ["missing-directory", "ordinary-file"]
+            try:
+                (root / "linked-directory").symlink_to(root / "other", target_is_directory=True)
+                invalid_parts.append("linked-directory")
+            except (OSError, NotImplementedError):
+                pass  # Existing link-focused test reports skipped platform coverage.
+            for part in invalid_parts:
+                path = root / part / ".." / scenario.name
+                for args in ([path], ["--validate", path], ["--compare", scenario, path]):
+                    with self.subTest(part=part, mode=args[0]):
+                        result = subprocess.run([*CLI, *args], capture_output=True,
+                                                text=True, timeout=20)
+                        self.assertEqual((result.returncode, result.stdout), (2, ""))
+                        self.assertNotIn("PRIVATE_FIXTURE", result.stderr)
+                        self.assertNotIn(str(root), result.stderr)
+                        self.assertEqual(scenario.read_text(), source)
+
+            valid = root / "ordinary-directory" / ".." / scenario.name
+            result = subprocess.run([*CLI, "--validate", valid], capture_output=True,
+                                    text=True, timeout=20)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Verificacao de tipos no Linux")
     def test_rejeita_objetos_especiais_sem_abrir(self):

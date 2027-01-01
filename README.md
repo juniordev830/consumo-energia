@@ -25,7 +25,10 @@ valores negativos não nulos também não são aceitos como zero.
 Cada cenário deve ser um arquivo JSON regular com no máximo **1 MB**
 (1.000.000 bytes). O programa verifica o tamanho antes de ler o conteúdo
 e rejeita arquivos maiores. Links simbólicos e pontos de nova análise no
-arquivo ou nas pastas do caminho são recusados; informe o caminho direto.
+arquivo ou nas pastas do caminho são recusados. Antes de normalizar um
+caminho com `..`, a CLI verifica seus componentes intermediários originais,
+recusando links, arquivos comuns e diretórios inexistentes. A navegação por
+diretórios existentes continua permitida.
 No Linux, uma consulta `statx` (kernel 4.11+, libc com suporte) exige arquivo
 regular antes da abertura: FIFOs, sockets e dispositivos são recusados.
 Se não for possível verificar o tipo, a leitura falha. Em outros sistemas,
@@ -51,19 +54,20 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph entry["ENTRADA"]
             files("Um ou dois cenários<br/>JSON local")
-            read("Caminho, leitura e validação literal<br/>Program.cs")
+            read("Caminho original e normalizado, leitura e validação literal<br/>Program.cs")
             files -->|"fornece cenários"| read
         end
         subgraph domain["CÁLCULO E PLANEJAMENTO"]
             estimate("Validação de nomes e estimativa de kWh<br/>Program.cs")
             exact("Custo exato antes do centavo e minutos inteiros<br/>CalculoExato.cs")
             estimate -->|"calcula e arredonda uma vez"| exact
-            analysis("Comparação, orçamento e simulação<br/>ComparadorCenarios.cs e módulos afins")
+            analysis("Comparação, orçamento e simulação de horas, dias (um, todos ou série de períodos) e tarifa<br/>ComparadorCenarios.cs e módulos afins")
         end
         subgraph package["PACOTE DE FONTES INTERNO"]
             allowlist("Fontes autorizadas<br/>scripts/package_candidate.py")
             bundle("ZIP e manifesto SHA-256")
-            allowlist -->|"confere identidade e limita leitura"| bundle
+            allowlist -->|"confere o conjunto e limita leitura"| staged("ZIP temporário privado, CRC e fsync")
+            staged -->|"publicação exclusiva"| bundle
         end
         subgraph outputs["SAÍDAS DA CLI"]
             quiet("Validação bem-sucedida<br/>código 0, sem relatório")
@@ -261,6 +265,53 @@ minutos. `0` minutos, por outro lado, é uma solução matemática possível.
 Não é uma conta da distribuidora nem instrução para desligar aparelhos.
 Veja a [especificação](docs/specs/001-uso-no-orcamento.md).
 
+## Simular dias de uso em um período
+
+Use a CLI para estimar, por exemplo, o efeito de utilizar um aparelho em 15 dias
+em vez de todos os dias do período, sem modificar o JSON original:
+
+```sh
+dotnet run --project src/ConsumoEnergia -- --simulate-days examples/cenario.json "Lampada LED" 15
+dotnet run --project src/ConsumoEnergia -- --simulate-days examples/cenario.json "Lampada LED" 15 --somente-totais
+```
+
+O número precisa ser inteiro entre 1 e 31, como no cenário original. A seleção
+é normalizada e não diferencia maiúsculas de minúsculas. Tarifa, potência,
+horas diárias e todos os demais aparelhos são preservados, e a saída usa a
+mesma metodologia de comparação: novo menos anterior. Com
+`--somente-totais`, apenas os totais e diferenças agregados são exibidos, sem
+nome, dias ou tarifa. Cenário inválido, aparelho ausente ou quantidade fora dos
+limites retornam código 2 sem relatório. Para simular desligamento completo,
+use o modo de horas com zero horas.
+
+## Simular dias de uso em todos os aparelhos
+
+Para testar um número comum de dias de uso em **todos** os aparelhos,
+sem mudar potência, horas diárias, tarifa ou arquivo original:
+
+```bash
+dotnet run --project src/ConsumoEnergia -- --simulate-all-days examples/cenario.json 28 --somente-totais
+```
+
+O intervalo vai de 1 a 31 dias. O resultado usa o mesmo formato de
+`--compare`; opcionalmente filtre linhas alteradas com `--somente-alterados`
+ou use somente os totais, sem nomes e tarifa. A hipótese substitui os
+dias de cada aparelho, não representa automaticamente o período real da
+fatura nem recomenda uma alteração elétrica.
+
+### Série de alternativas
+
+```bash
+dotnet run --project src/ConsumoEnergia -- --days-series examples/cenario.json 28 31
+```
+
+Gera uma lista JSON ordenada de pontos `dias`, `totalKwh` e `custoTotal`
+para cada número de dias entre os limites inclusivos (1–31). Cada ponto
+recalcula o custo por aparelho, sem multiplicar valores já arredondados.
+A entrada inteira é validada e preservada; nenhuma identificação de aparelho
+ou tarifa aparece na saída. São hipóteses independentes, não uma série
+histórica, previsão de fatura nem orientação de segurança elétrica.
+
 ## Simular uma mudança de tarifa
 
 Use `--simulate-tariff` para testar uma tarifa hipotética sem copiar ou
@@ -291,6 +342,9 @@ nem calcula o valor real de uma conta de energia.
 Antes de gerar o ZIP, a ferramenta recusa fontes com múltiplos links físicos,
 links simbólicos, mudanças detectáveis durante a leitura e membros acima de
 2 MiB, inclusive se crescerem durante a coleta. A proteção não constitui
-um snapshot atômico: mantenha o checkout e o destino confiáveis.
+um snapshot atômico: mantenha o checkout e o destino confiáveis. A ferramenta
+reconfere todo o conjunto antes da publicação, valida o ZIP temporário e
+publica exclusivamente por link físico, sem sobrescrever o destino. O sistema
+de arquivos do destino precisa suportar links físicos.
 
 Consulte o [guia do candidato 0.1.1](docs/CANDIDATO.md) para construir o ZIP de fontes, validar a CLI extraída, medir desempenho e reverter. Diagnósticos não reproduzem nomes duplicados, chaves privadas nem caminhos de falhas de acesso. A licença autoral permanece pendente; não é distribuição comercial autorizada.
